@@ -15,6 +15,8 @@ export interface SessionDataInterface {
   gameTitle: string;
   gameId: number;
   gameImage: string | null;
+  // Full resolution image, for large renders like the dashboard's latest session
+  gameImageFull?: string | null;
   gameWeight: number | null;
   playingTime: number | null;
   createdAt: Date;
@@ -84,6 +86,7 @@ export interface GroupedSession {
   gameTitle: string;
   gameId: number;
   gameImage: string | null;
+  gameImageFull?: string | null;
   gameWeight: number | null;
   playingTime: number | null;
   createdAt: Date;

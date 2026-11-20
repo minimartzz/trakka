@@ -135,6 +135,7 @@ export async function fetchSessions(profileId: number) {
     const response = rows.map(({ gameThumbnail, ...row }) => ({
       ...row,
       gameImage: gameThumbnail ?? row.gameImage,
+      gameImageFull: row.gameImage,
     }));
     const expansions = await expansionsForSessions([
       ...new Set(response.map((r) => r.sessionId)),

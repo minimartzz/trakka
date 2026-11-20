@@ -22,6 +22,7 @@ export const filterSessionData = (
         gameTitle: record.gameTitle,
         gameId: record.gameId,
         gameImage: record.gameImage,
+        gameImageFull: record.gameImageFull,
         gameWeight: record.gameWeight,
         playingTime: record.playingTime,
         createdAt: new Date(record.createdAt),
