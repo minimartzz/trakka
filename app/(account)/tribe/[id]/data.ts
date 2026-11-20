@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { compGameLogTable } from "@/db/schema/compGameLog";
 import { gameTable } from "@/db/schema/game";
 import { groupTable } from "@/db/schema/group";
@@ -56,6 +56,7 @@ export async function getTribeGameSessionsCached(groupId: string) {
         gameTitle: compGameLogTable.gameTitle,
         profileId: compGameLogTable.profileId,
         isWinner: compGameLogTable.isWinner,
+        isTie: compGameLogTable.isTie,
         position: compGameLogTable.position,
         score: compGameLogTable.score,
         victoryPoints: compGameLogTable.victoryPoints,

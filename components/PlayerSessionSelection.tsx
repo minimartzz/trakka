@@ -5,13 +5,42 @@ import PlayerInput, { PlayerInputHandle } from "@/components/PlayerInput";
 import ScoreInput from "@/components/ScoreInput";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Ghost, Loader2, Minus, Plus, Skull, Trophy, X } from "lucide-react";
-import React, { useRef } from "react";
+import {
+  Crown,
+  Ghost,
+  GripVertical,
+  Link2,
+  Loader2,
+  Minus,
+  Plus,
+  Skull,
+  Trophy,
+  X,
+} from "lucide-react";
+import React, { Fragment, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { computePositions } from "@/utils/sessionLog";
+import { moveCard, removeCard } from "@/utils/tieLinks";
+import {
+  DndContext,
+  DragEndEvent,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 interface CountStepperProps {
   count: number;
@@ -42,9 +71,100 @@ const makeBlankPlayer = (teamId?: string | null): Player => ({
   isAnonymous: false,
   score: null,
   isWinner: false,
-  isTie: false,
+  tiedWithAbove: false,
   teamId: teamId ?? null,
 });
+
+// A draggable card. Dragging starts only from the handle it renders: click and
+// drag on desktop, long-press on touch, Space then arrows on a keyboard.
+const SortableCard = ({
+  id,
+  highlight,
+  children,
+}: {
+  id: string;
+  // The dragged card would join a tie where it is now
+  highlight: boolean;
+  children: (handle: React.ReactNode) => React.ReactNode;
+}) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        "rounded-md",
+        isDragging && "relative z-30 shadow-lg",
+        isDragging && highlight && "ring-2 ring-accent-2",
+      )}
+    >
+      {children(
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label="Drag to change finishing position"
+          className="absolute bottom-1.5 left-1.5 z-20 flex h-7 w-7 cursor-grab touch-manipulation select-none items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground active:cursor-grabbing [-webkit-touch-callout:none]"
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>,
+      )}
+    </div>
+  );
+};
+
+// The link between two neighbouring cards: tap to tie them, or to untie
+const TieLink = ({
+  tied,
+  hidden,
+  onToggle,
+}: {
+  tied: boolean;
+  hidden: boolean;
+  onToggle: () => void;
+}) => (
+  <div
+    className={cn(
+      "relative flex h-7 items-center",
+      tied ? "pl-8" : "justify-center",
+      hidden && "invisible",
+    )}
+  >
+    {tied && (
+      <span
+        aria-hidden
+        className="absolute inset-y-0 left-[1.1rem] w-0.5 bg-accent-2"
+      />
+    )}
+    <button
+      type="button"
+      aria-pressed={tied}
+      aria-label={
+        tied ? "Untie from the card above" : "Tie with the card above"
+      }
+      onClick={onToggle}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold transition-colors",
+        tied
+          ? "bg-accent-2/25 text-[oklch(45%_0.08_203)] hover:bg-accent-2/40 dark:text-accent-2"
+          : "border border-dashed border-muted-foreground/40 text-muted-foreground hover:border-foreground/50 hover:text-foreground",
+      )}
+    >
+      <Link2 className="size-3.5" />
+      {tied ? "Tied" : "Tie"}
+      {tied && <X className="size-3" />}
+    </button>
+  </div>
+);
 
 const CountStepper = ({
   count,
@@ -103,9 +223,15 @@ const PlayerSessionSelection = ({
     setPlayers([...players, makeBlankPlayer()]);
   };
 
+  // A player leaving a team keeps the team; the last one out removes the
+  // team's card, which keeps the tie links around it consistent.
   const handleReducePlayer = (id: string) => {
-    if (players.length > 1) {
+    if (players.length <= 1) return;
+    const cardIdx = cards.findIndex((c) => c.members.some((m) => m.id === id));
+    if (cards[cardIdx].members.length > 1) {
       setPlayers(players.filter((player) => player.id !== id));
+    } else {
+      setCards(removeCard(cards, cardIdx));
     }
   };
 
@@ -144,8 +270,7 @@ const PlayerSessionSelection = ({
       const member = makeBlankPlayer(teamId);
       if (rep) {
         member.score = rep.score;
-        member.isWinner = rep.isWinner;
-        member.isTie = rep.isTie;
+        member.tiedWithAbove = rep.tiedWithAbove;
       }
       let lastIdx = -1;
       prev.forEach((p, i) => {
@@ -161,13 +286,6 @@ const PlayerSessionSelection = ({
     setPlayers([...players, makeBlankPlayer(crypto.randomUUID())]);
   };
 
-  const handleRemoveTeam = (teamId: string) => {
-    setPlayers((prev) => {
-      const remaining = prev.filter((p) => p.teamId !== teamId);
-      return remaining.length > 0 ? remaining : prev;
-    });
-  };
-
   // Group players into teams for team-mode rendering, preserving order.
   const teamOrder: string[] = [];
   const teamMap = new Map<string, Player[]>();
@@ -179,6 +297,74 @@ const PlayerSessionSelection = ({
     }
     teamMap.get(key)!.push(player);
   }
+
+  // Cards in finishing order: a team, or a single player outside team mode.
+  // A card's tie link lives on all of its members.
+  const cards = teamOrder.map((key) => ({
+    key,
+    members: teamMap.get(key)!,
+    tiedWithAbove: teamMap.get(key)![0].tiedWithAbove,
+  }));
+  const setCards = (next: typeof cards) =>
+    setPlayers(
+      next.flatMap((card) =>
+        card.members.map((m) => ({ ...m, tiedWithAbove: card.tiedWithAbove })),
+      ),
+    );
+  const toggleTie = (idx: number) =>
+    setCards(
+      cards.map((c, i) =>
+        i === idx ? { ...c, tiedWithAbove: !c.tiedWithAbove } : c,
+      ),
+    );
+
+  // Live positions for the labels; the server derives the saved ones the same way
+  const positionOf = new Map(
+    computePositions(players).map((p) => [p.teamId ?? p.id, p.position]),
+  );
+  const showTies = !coop && !isSolo;
+  const renderPosition = (cardKey: string, idx: number) => {
+    const position = coop ? idx + 1 : positionOf.get(cardKey)!;
+    return (
+      <div
+        className="pointer-events-none absolute left-2 top-1 z-0 flex select-none items-start gap-1 text-4xl leading-none text-muted-foreground/30"
+        aria-hidden="true"
+      >
+        {position}
+        {showTies && position === 1 && (
+          <Crown className="mt-1 size-4 text-accent-1" />
+        )}
+      </div>
+    );
+  };
+
+  const handleRemoveTeam = (teamId: string) => {
+    if (cards.length <= 1) return;
+    setCards(removeCard(cards, teamOrder.indexOf(teamId)));
+  };
+
+  // Drag and drop. Touch needs a long-press so a normal swipe still scrolls.
+  const sensors = useSensors(
+    useSensor(MouseSensor),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 300, tolerance: 5 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  const dragJoinsTie =
+    drag !== null &&
+    drag.from !== drag.over &&
+    moveCard(cards, drag.from, drag.over)[drag.over].tiedWithAbove;
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    setDrag(null);
+    if (!over) return;
+    const from = teamOrder.indexOf(String(active.id));
+    const to = teamOrder.indexOf(String(over.id));
+    if (from !== to) setCards(moveCard(cards, from, to));
+  };
 
   // Stepper "-" in team mode drops the last team (and all its members).
   const handleRemoveLastTeam = () => {
@@ -256,9 +442,7 @@ const PlayerSessionSelection = ({
               <button
                 type="button"
                 aria-pressed={players[0]?.isWinner === true}
-                onClick={() =>
-                  handleUpdateAll({ isWinner: true, isTie: false })
-                }
+                onClick={() => handleUpdateAll({ isWinner: true })}
                 className={cn(
                   "flex items-center gap-1.5 rounded-[0.3rem] px-3 py-1.5 text-sm font-semibold transition-colors",
                   players[0]?.isWinner === true
@@ -272,9 +456,7 @@ const PlayerSessionSelection = ({
               <button
                 type="button"
                 aria-pressed={players[0]?.isWinner === false}
-                onClick={() =>
-                  handleUpdateAll({ isWinner: false, isTie: false })
-                }
+                onClick={() => handleUpdateAll({ isWinner: false })}
                 className={cn(
                   "flex items-center gap-1.5 rounded-[0.3rem] px-3 py-1.5 text-sm font-semibold transition-colors",
                   players[0]?.isWinner === false
@@ -361,311 +543,274 @@ const PlayerSessionSelection = ({
         </div>
       </div>
 
-      {/* Team Mode: All members of the team share the same score and outcome */}
-      {teamMode ? (
-        <div className="flex flex-col gap-3 mt-3">
-          {teamOrder.map((teamId, teamIdx) => {
-            const members = teamMap.get(teamId)!;
-            const teamRep = members[0];
-            return (
-              <Card
-                key={teamId}
-                className="group relative w-full overflow-hidden border-muted-foreground/20 bg-card/50 backdrop-blur-sm transition-all hover:border-muted-foreground/50 rounded-md shadow-none"
-              >
-                {/* Team Position */}
-                <div
-                  className="pointer-events-none absolute left-2 top-1 z-0 select-none text-4xl leading-none text-muted-foreground/30"
-                  aria-hidden="true"
-                >
-                  {teamIdx + 1}
-                </div>
+      {/* Cards in finishing order: drag to reorder, link neighbours that tied */}
+      <DndContext
+        id="session-cards"
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={({ active }) => {
+          navigator.vibrate?.(10);
+          const from = teamOrder.indexOf(String(active.id));
+          setDrag({ from, over: from });
+        }}
+        onDragOver={({ over }) =>
+          over &&
+          setDrag(
+            (d) => d && { ...d, over: teamOrder.indexOf(String(over.id)) },
+          )
+        }
+        onDragEnd={handleDragEnd}
+        onDragCancel={() => setDrag(null)}
+      >
+        <SortableContext
+          items={teamOrder}
+          strategy={verticalListSortingStrategy}
+        >
+          {/* Team Mode: All members of the team share the same score and outcome */}
+          {teamMode ? (
+            <div className="flex flex-col mt-3">
+              {cards.map(({ key: teamId, members, tiedWithAbove }, teamIdx) => {
+                const teamRep = members[0];
+                return (
+                  <Fragment key={teamId}>
+                    {showTies && teamIdx > 0 && (
+                      <TieLink
+                        tied={tiedWithAbove}
+                        hidden={drag !== null}
+                        onToggle={() => toggleTie(teamIdx)}
+                      />
+                    )}
+                    {teamIdx > 0 && !showTies && <div className="h-3" />}
+                    <SortableCard id={teamId} highlight={dragJoinsTie}>
+                      {(handle) => (
+                        <Card className="group relative w-full overflow-hidden border-muted-foreground/20 bg-card/50 backdrop-blur-sm transition-all hover:border-muted-foreground/50 rounded-md shadow-none">
+                          {/* Team Position */}
+                          {renderPosition(teamId, teamIdx)}
+                          {handle}
 
-                {/* Remove Team */}
-                <Button
-                  variant="ghost"
-                  type="button"
-                  size="icon"
-                  className="absolute right-2 top-1 z-20 h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => handleRemoveTeam(teamId)}
-                  disabled={teamOrder.length <= 1}
-                >
-                  <X className="h-4 w-4" />
-                  <span className="sr-only">Remove team</span>
-                </Button>
-
-                <CardContent className="relative z-10 py-3 px-6 sm:px-10">
-                  <div className="flex flex-col gap-5 md:flex-row md:gap-6">
-                    {/* Roster: label + member rows + add player */}
-                    <div className="w-full min-w-0 md:flex-1">
-                      <Label className="text-muted-foreground mb-2">
-                        Players
-                      </Label>
-                      <div className="flex flex-col gap-2">
-                        {members.map((player) => (
-                          <div
-                            key={player.id}
-                            className="flex items-center gap-1.5"
+                          {/* Remove Team */}
+                          <Button
+                            variant="ghost"
+                            type="button"
+                            size="icon"
+                            className="absolute right-2 top-1 z-20 h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => handleRemoveTeam(teamId)}
+                            disabled={teamOrder.length <= 1}
                           >
-                            <div className="min-w-0 flex-1">
-                              {renderPlayerNameInput(player)}
+                            <X className="h-4 w-4" />
+                            <span className="sr-only">Remove team</span>
+                          </Button>
+
+                          <CardContent className="relative z-10 py-3 px-6 sm:px-10">
+                            <div className="flex flex-col gap-5 md:flex-row md:gap-6">
+                              {/* Roster: label + member rows + add player */}
+                              <div className="w-full min-w-0 md:flex-1">
+                                <Label className="text-muted-foreground mb-2">
+                                  Players
+                                </Label>
+                                <div className="flex flex-col gap-2">
+                                  {members.map((player) => (
+                                    <div
+                                      key={player.id}
+                                      className="flex items-center gap-1.5"
+                                    >
+                                      <div className="min-w-0 flex-1">
+                                        {renderPlayerNameInput(player)}
+                                      </div>
+                                      <Button
+                                        variant="ghost"
+                                        type="button"
+                                        size="icon"
+                                        className="h-8 w-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                        onClick={() =>
+                                          handleReducePlayer(player.id)
+                                        }
+                                        disabled={players.length <= 1}
+                                      >
+                                        <X className="h-4 w-4" />
+                                        <span className="sr-only">
+                                          Remove player
+                                        </span>
+                                      </Button>
+                                    </div>
+                                  ))}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleAddMemberToTeam(teamId)
+                                    }
+                                    className="mt-0.5 inline-flex w-fit items-center gap-1 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
+                                  >
+                                    <Plus className="h-4 w-4" />
+                                    Add player
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-4 border-t pt-4 md:border-t-0 md:pt-0 md:items-end md:justify-start md:shrink-0 md:self-start md:pr-2">
+                                <div>
+                                  <Label className="text-muted-foreground mb-2">
+                                    Score
+                                  </Label>
+                                  <div className="flex h-9 items-center gap-1.5">
+                                    <div className="w-20">
+                                      <ScoreInput
+                                        key={`${teamId}-score`}
+                                        playerId={teamId}
+                                        updateScore={(_id, updates) =>
+                                          handleUpdateTeam(teamId, updates)
+                                        }
+                                        initialValue={teamRep.score}
+                                      />
+                                    </div>
+                                    <span className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                                      pts
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
                             </div>
-                            <Button
-                              variant="ghost"
-                              type="button"
-                              size="icon"
-                              className="h-8 w-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              onClick={() => handleReducePlayer(player.id)}
-                              disabled={players.length <= 1}
-                            >
-                              <X className="h-4 w-4" />
-                              <span className="sr-only">Remove player</span>
-                            </Button>
-                          </div>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() => handleAddMemberToTeam(teamId)}
-                          className="mt-0.5 inline-flex w-fit items-center gap-1 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
-                        >
-                          <Plus className="h-4 w-4" />
-                          Add player
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-4 border-t pt-4 md:border-t-0 md:pt-0 md:items-end md:justify-start md:shrink-0 md:self-start md:pr-2">
-                      <div>
-                        <Label className="text-muted-foreground mb-2">
-                          Score
-                        </Label>
-                        <div className="flex h-9 items-center gap-1.5">
-                          <div className="w-20">
-                            <ScoreInput
-                              key={`${teamId}-score`}
-                              playerId={teamId}
-                              updateScore={(_id, updates) =>
-                                handleUpdateTeam(teamId, updates)
-                              }
-                              initialValue={teamRep.score}
-                            />
-                          </div>
-                          <span className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
-                            pts
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3 sm:gap-4">
-                        <div className="flex flex-col items-center">
-                          <Label
-                            htmlFor={`team-winner-${teamIdx}`}
-                            className="text-muted-foreground mb-2"
-                          >
-                            Winner
-                          </Label>
-                          <div className="flex h-11 w-11 items-center justify-center md:h-9 md:w-9">
-                            <Checkbox
-                              id={`team-winner-${teamIdx}`}
-                              className="h-7 w-7 border-2 data-[state=checked]:bg-accent-3 dark:data-[state=checked]:bg-accent-3 data-[state=checked]:border-blue-500 rounded-full"
-                              checked={teamRep.isWinner}
-                              onCheckedChange={(checked) =>
-                                handleUpdateTeam(teamId, {
-                                  isWinner: checked as boolean,
-                                })
-                              }
-                            />
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-center">
-                          <Label
-                            htmlFor={`team-tied-${teamIdx}`}
-                            className="text-muted-foreground mb-2"
-                          >
-                            Tied
-                          </Label>
-                          <div className="flex h-11 w-11 items-center justify-center md:h-9 md:w-9">
-                            <Checkbox
-                              id={`team-tied-${teamIdx}`}
-                              className="h-7 w-7 border-2 data-[state=checked]:bg-accent-3 dark:data-[state=checked]:bg-accent-3 data-[state=checked]:border-blue-500 rounded-full"
-                              checked={teamRep.isTie}
-                              onCheckedChange={(checked) =>
-                                handleUpdateTeam(teamId, {
-                                  isTie: checked as boolean,
-                                })
-                              }
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      ) : (
-        <div className={cn("flex flex-col gap-2", coop ? "mt-2" : "mt-3")}>
-          {players.map((player, idx) => (
-            <Card
-              key={player.id}
-              className="group relative w-full overflow-hidden border-muted-foreground/20 bg-card/50 backdrop-blur-sm transition-all hover:border-muted-foreground/50 rounded-md shadow-none"
-            >
-              {/* Player Position */}
-              <div
-                className="pointer-events-none absolute left-2 top-1 z-0 select-none text-4xl leading-none text-muted-foreground/30"
-                aria-hidden="true"
-              >
-                {idx + 1}
-              </div>
-
-              {/* Remove Player */}
-              <Button
-                variant="ghost"
-                type="button"
-                size="icon"
-                className="absolute right-2 top-1 z-20 h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => handleReducePlayer(player.id)}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-
-              {!isEdit && <AnonymousButton player={player} />}
-
-              {/* Card Body */}
-              <CardContent className="relative z-10 py-0 px-6 pb-4 sm:px-10 md:pb-0">
-                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6">
-                  <div className="w-full md:max-w-lg md:flex-1 md:pr-0">
-                    <Label className="text-muted-foreground mb-2">
-                      Player Name
-                    </Label>
-                    {renderPlayerNameInput(player)}
-                  </div>
-
-                  {/* Regular score input (not Coop) */}
-                  {!coop && (
-                    <div className="flex items-center gap-6 border-t pt-4 sm:gap-8 md:mr-4 md:border-t-0 md:pt-0">
-                      <div className="md:-left-1">
-                        <Label className="text-muted-foreground mb-2">
-                          Score
-                        </Label>
-                        <div className="flex items-center gap-1.5">
-                          <div className="w-20">
-                            <ScoreInput
-                              playerId={player.id}
-                              updateScore={handleUpdates}
-                              initialValue={player.score}
-                            />
-                          </div>
-                          <span className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
-                            pts
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Solo games only have a single result score field */}
-                      {isSolo ? (
-                        <div className="ml-auto md:ml-0">
-                          <Label className="text-muted-foreground mb-2 block">
-                            Result
-                          </Label>
-                          <div
-                            role="group"
-                            aria-label="Session outcome"
-                            className="inline-flex rounded-md border p-0.5"
-                          >
-                            <button
-                              type="button"
-                              aria-pressed={player.isWinner === true}
-                              onClick={() =>
-                                handleUpdates(player.id, {
-                                  isWinner: true,
-                                  isTie: false,
-                                })
-                              }
-                              className={cn(
-                                "flex items-center gap-1.5 rounded-[0.3rem] px-3 py-1.5 text-sm font-semibold transition-colors",
-                                player.isWinner === true
-                                  ? "bg-accent-1 text-[oklch(25.3%_0.0321_265.95)]"
-                                  : "text-muted-foreground hover:text-foreground",
-                              )}
-                            >
-                              <Trophy className="h-4 w-4" />
-                              Won
-                            </button>
-                            <button
-                              type="button"
-                              aria-pressed={player.isWinner === false}
-                              onClick={() =>
-                                handleUpdates(player.id, {
-                                  isWinner: false,
-                                  isTie: false,
-                                })
-                              }
-                              className={cn(
-                                "flex items-center gap-1.5 rounded-[0.3rem] px-3 py-1.5 text-sm font-semibold transition-colors",
-                                player.isWinner === false
-                                  ? "bg-destructive text-white"
-                                  : "text-muted-foreground hover:text-foreground",
-                              )}
-                            >
-                              <Skull className="h-4 w-4" />
-                              Lost
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="ml-auto flex items-center gap-4 md:ml-0">
-                          <div className="flex flex-col items-center">
-                            <Label
-                              htmlFor={`winner-${idx}`}
-                              className="text-muted-foreground mb-2"
-                            >
-                              Winner
-                            </Label>
-                            <div className="flex h-11 w-11 items-center justify-center md:h-9 md:w-9">
-                              <Checkbox
-                                id={`winner-${idx}`}
-                                className="h-7 w-7 border-2 data-[state=checked]:bg-accent-3 dark:data-[state=checked]:bg-accent-3 data-[state=checked]:border-blue-500 rounded-full"
-                                checked={player.isWinner}
-                                onCheckedChange={(checked) =>
-                                  handleUpdates(player.id, {
-                                    isWinner: checked as boolean,
-                                  })
-                                }
-                              />
-                            </div>
-                          </div>
-                          <div className="flex flex-col items-center">
-                            <Label
-                              htmlFor={`tied-${idx}`}
-                              className="text-muted-foreground mb-2"
-                            >
-                              Tied
-                            </Label>
-                            <div className="flex h-11 w-11 items-center justify-center md:h-9 md:w-9">
-                              <Checkbox
-                                id={`tied-${idx}`}
-                                className="h-7 w-7 border-2 data-[state=checked]:bg-accent-3 dark:data-[state=checked]:bg-accent-3 data-[state=checked]:border-blue-500 rounded-full"
-                                checked={player.isTie}
-                                onCheckedChange={(checked) =>
-                                  handleUpdates(player.id, {
-                                    isTie: checked as boolean,
-                                  })
-                                }
-                              />
-                            </div>
-                          </div>
-                        </div>
+                          </CardContent>
+                        </Card>
                       )}
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+                    </SortableCard>
+                  </Fragment>
+                );
+              })}
+            </div>
+          ) : (
+            <div className={cn("flex flex-col", coop ? "mt-2" : "mt-3")}>
+              {cards.map(({ key, members, tiedWithAbove }, idx) => {
+                const player = members[0];
+                return (
+                  <Fragment key={key}>
+                    {showTies && idx > 0 && (
+                      <TieLink
+                        tied={tiedWithAbove}
+                        hidden={drag !== null}
+                        onToggle={() => toggleTie(idx)}
+                      />
+                    )}
+                    {idx > 0 && !showTies && <div className="h-2" />}
+                    <SortableCard id={key} highlight={dragJoinsTie}>
+                      {(handle) => (
+                        <Card className="group relative w-full overflow-hidden border-muted-foreground/20 bg-card/50 backdrop-blur-sm transition-all hover:border-muted-foreground/50 rounded-md shadow-none">
+                          {/* Player Position */}
+                          {renderPosition(key, idx)}
+                          {handle}
+
+                          {/* Remove Player */}
+                          <Button
+                            variant="ghost"
+                            type="button"
+                            size="icon"
+                            className="absolute right-2 top-1 z-20 h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => handleReducePlayer(player.id)}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+
+                          {!isEdit && <AnonymousButton player={player} />}
+
+                          {/* Card Body */}
+                          <CardContent className="relative z-10 py-0 px-6 pb-4 sm:px-10 md:pb-0">
+                            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6">
+                              <div className="w-full md:max-w-lg md:flex-1 md:pr-0">
+                                <Label className="text-muted-foreground mb-2">
+                                  Player Name
+                                </Label>
+                                {renderPlayerNameInput(player)}
+                              </div>
+
+                              {/* Regular score input (not Coop) */}
+                              {!coop && (
+                                <div className="flex items-center gap-6 border-t pt-4 sm:gap-8 md:mr-4 md:border-t-0 md:pt-0">
+                                  <div className="md:-left-1">
+                                    <Label className="text-muted-foreground mb-2">
+                                      Score
+                                    </Label>
+                                    <div className="flex items-center gap-1.5">
+                                      <div className="w-20">
+                                        <ScoreInput
+                                          playerId={player.id}
+                                          updateScore={handleUpdates}
+                                          initialValue={player.score}
+                                        />
+                                      </div>
+                                      <span className="text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                                        pts
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {/* Solo games only have a single result score field */}
+                                  {isSolo && (
+                                    <div className="ml-auto md:ml-0">
+                                      <Label className="text-muted-foreground mb-2 block">
+                                        Result
+                                      </Label>
+                                      <div
+                                        role="group"
+                                        aria-label="Session outcome"
+                                        className="inline-flex rounded-md border p-0.5"
+                                      >
+                                        <button
+                                          type="button"
+                                          aria-pressed={
+                                            player.isWinner === true
+                                          }
+                                          onClick={() =>
+                                            handleUpdates(player.id, {
+                                              isWinner: true,
+                                            })
+                                          }
+                                          className={cn(
+                                            "flex items-center gap-1.5 rounded-[0.3rem] px-3 py-1.5 text-sm font-semibold transition-colors",
+                                            player.isWinner === true
+                                              ? "bg-accent-1 text-[oklch(25.3%_0.0321_265.95)]"
+                                              : "text-muted-foreground hover:text-foreground",
+                                          )}
+                                        >
+                                          <Trophy className="h-4 w-4" />
+                                          Won
+                                        </button>
+                                        <button
+                                          type="button"
+                                          aria-pressed={
+                                            player.isWinner === false
+                                          }
+                                          onClick={() =>
+                                            handleUpdates(player.id, {
+                                              isWinner: false,
+                                            })
+                                          }
+                                          className={cn(
+                                            "flex items-center gap-1.5 rounded-[0.3rem] px-3 py-1.5 text-sm font-semibold transition-colors",
+                                            player.isWinner === false
+                                              ? "bg-destructive text-white"
+                                              : "text-muted-foreground hover:text-foreground",
+                                          )}
+                                        >
+                                          <Skull className="h-4 w-4" />
+                                          Lost
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </SortableCard>
+                  </Fragment>
+                );
+              })}
+            </div>
+          )}
+        </SortableContext>
+      </DndContext>
 
       {/* Add a new team/ playere button */}
       <div className="flex w-full items-center justify-center mt-4">

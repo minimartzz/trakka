@@ -26,6 +26,7 @@ export interface GameSession {
     // Anonymous players have no public player page to link to
     isAnonymous?: boolean;
     isWinner: boolean;
+    isTie: boolean;
     position: number;
     score: number | null;
     victoryPoints: number | null;

@@ -27,6 +27,7 @@ const session = (
     lastName: "",
     image: null,
     isWinner: i === 0,
+    isTie: false,
     position: i + 1,
     score,
     victoryPoints: null,

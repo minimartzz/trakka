@@ -171,7 +171,7 @@ const standing = (
 ) => ({ profileId, position, teamId });
 
 describe("standingGroups", () => {
-  it("gives each player their own place, sharing it on a tie", () => {
+  it("gives each player their own place, in finishing order", () => {
     const players = [
       standing(4, 4),
       standing(2, 2),
@@ -187,12 +187,7 @@ describe("standingGroups", () => {
       [3],
       [4],
     ]);
-    expect(groups.map((g) => [g.position, g.tied])).toEqual([
-      [1, false],
-      [2, true],
-      [2, true],
-      [4, false],
-    ]);
+    expect(groups.map((g) => g.position)).toEqual([1, 2, 2, 4]);
   });
 
   it("groups team sessions by team, ordered by the team's place", () => {
@@ -210,6 +205,5 @@ describe("standingGroups", () => {
       [1, 2],
     ]);
     expect(groups[0].members.map((m) => m.profileId)).toEqual([3, 4]);
-    expect(groups.every((g) => !g.tied)).toBe(true);
   });
 });

@@ -16,7 +16,6 @@ import {
   getDateInfo,
   getFirstPlay,
   getScore,
-  getWinContrib,
 } from "@/utils/sessionLog";
 import { format } from "date-fns";
 import { useRouter } from "nextjs-toploader/app";
@@ -102,11 +101,6 @@ const Page = () => {
       toast.error(`Missing player info at position ${missingPositions}.`);
       return;
     }
-    const containWinner = submittingPlayers.some((player) => player.isWinner);
-    if (!containWinner) {
-      toast.error("At least one winner must be selected.");
-      return;
-    }
 
     // Get all the additional info
     const sessionId = generateSessionId();
@@ -136,13 +130,11 @@ const Page = () => {
     // Expansion IDs for mapping
     const expansionIds = expansions.map((expansion) => parseInt(expansion.id));
 
-    // Coop: Every player has the same position (1)
+    // Card order decides position
+    // Tie links changes the position number
+    // Coop: all are first place
     const positionedPlayers = coop
-      ? submittingPlayers.map((player) => ({
-          ...player,
-          position: 1,
-          teamVictoryPoints: player.score,
-        }))
+      ? submittingPlayers.map((player) => ({ ...player, position: 1 }))
       : computePositions(submittingPlayers);
 
     // In team mode, map each team's client key to a stable 1-based team number
@@ -160,7 +152,7 @@ const Page = () => {
     let payload = null;
     try {
       const promises = positionedPlayers.map(async (player) => {
-        const { position, teamVictoryPoints } = player;
+        const { position } = player;
         const score = getScore(
           position,
           numPlayers,
@@ -184,17 +176,15 @@ const Page = () => {
           isVp,
           coop,
           sessionDescription,
-          victoryPoints: teamVictoryPoints,
+          victoryPoints: player.score,
           isWinner: player.isWinner,
           position: position,
-          winContrib: getWinContrib(numPlayers, player.isWinner),
           score: score,
           highScore: false,
           ...dateInfo,
           isFirstPlay: isNewAnonymous
             ? true
             : await getFirstPlay(String(bgg.gameId), player.profileId),
-          isTie: coop ? false : player.isTie,
           teamId: teamNumberFor(player),
           createdBy: user!.id,
           expansionIds,

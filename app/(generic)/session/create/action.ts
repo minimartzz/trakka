@@ -30,6 +30,7 @@ import {
   lockGamesForElo,
   replayGameElo,
 } from "@/utils/eloReplay";
+import { validateAndDeriveRows } from "@/utils/sessionLog";
 
 type Notification = typeof notificationsTable.$inferInsert;
 type CompGameLog = typeof compGameLogTable.$inferInsert;
@@ -37,8 +38,8 @@ type CompGameLog = typeof compGameLogTable.$inferInsert;
 // Game log entry as submitted by the client. Anonymous players have no
 // profile yet: profileId is null and anonymousPlayer carries their name.
 // expansionIds is session-level (same list on every row) and is peeled off
-// before the row is written to comp_game_log.
-export type SessionLogInput = Omit<CompGameLog, "profileId"> & {
+// before the row is written to comp_game_log. isTie is derived here.
+export type SessionLogInput = Omit<CompGameLog, "profileId" | "isTie"> & {
   profileId: number | null;
   anonymousPlayer?: { firstName: string; lastName: string };
   expansionIds?: number[];
@@ -179,8 +180,9 @@ export async function getSelectablePlayers(tribeId: string) {
 }
 
 // Submit Session
-export async function submitNewSession(payload: SessionLogInput[]) {
-  if (payload.length === 0) {
+export async function submitNewSession(submitted: SessionLogInput[]) {
+  const payload = validateAndDeriveRows(submitted);
+  if (!payload || payload.length === 0) {
     return { success: false };
   }
 

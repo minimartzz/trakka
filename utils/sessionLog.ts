@@ -90,20 +90,20 @@ export const getDateInfo = (
   };
 };
 
-// In team mode, teammates share a teamId and carry identical score/isTie
-// In regular mode teamId is absent and each player is a "team of one",
-// Same algorithm applied to both team games and individual's just based on final positions
+// A card in the session form. In team mode teammates share a teamId and carry
+// the same tiedWithAbove; otherwise each player is a team of one.
 interface RankablePlayer {
   id: string;
   teamId?: string | null;
-  score: number | null;
-  isTie: boolean;
+  // Tied with the card above (see Tied in CONTEXT.md)
+  tiedWithAbove: boolean;
 }
 
-// Assigns each player a position and their shared team victory points.
+// Card order is finishing order. A card tied with the one above shares its
+// position; otherwise it takes 1 + the number of cards ahead (1, 1, 3, ...).
 export const computePositions = <T extends RankablePlayer>(
   players: T[],
-): (T & { position: number; teamVictoryPoints: number | null })[] => {
+): (T & { position: number })[] => {
   // Group by team, preserving first-appearance order. A regular row (no teamId)
   // keys on its unique id, making it a team of one.
   const order: string[] = [];
@@ -117,33 +117,79 @@ export const computePositions = <T extends RankablePlayer>(
     teams.get(key)!.push(player);
   }
 
-  // The top-most row of each team drives its score/isTie for ranking.
-  const teamReps = order.map((key) => {
-    const rep = teams.get(key)![0];
-    return { key, score: rep.score, isTie: rep.isTie };
-  });
-
   const teamPositions = new Map<string, number>();
-  teamReps.forEach((team, idx, arr) => {
-    let position: number;
-    if (idx === 0) {
-      position = 1;
-    } else if (
-      team.score === arr[idx - 1].score &&
-      team.isTie &&
-      team.isTie === arr[idx - 1].isTie
-    ) {
-      const firstMatch = arr.findIndex((t) => t.score === team.score);
-      position = firstMatch + 1;
-    } else {
-      position = idx + 1;
-    }
-    teamPositions.set(team.key, position);
+  let position = 0;
+  order.forEach((key, idx) => {
+    const tied = idx > 0 && teams.get(key)![0].tiedWithAbove;
+    position = tied ? position : idx + 1;
+    teamPositions.set(key, position);
   });
 
   return players.map((player) => ({
     ...player,
     position: teamPositions.get(player.teamId ?? player.id)!,
-    teamVictoryPoints: player.score,
   }));
 };
+
+// A saved session row. Teammates share a teamId; otherwise each row is its own
+// side. isWinner is only trusted where position can't decide it (coop, solo).
+interface PositionedRow {
+  position: number;
+  teamId?: number | null;
+  coop?: boolean;
+  isWinner: boolean;
+}
+
+const sideKey = (row: PositionedRow, idx: number) =>
+  row.teamId != null ? `t${row.teamId}` : `r${idx}`;
+
+// Derives isTie and isWinner from position (see Tied and Winner in CONTEXT.md)
+export const deriveTieAndWinner = <T extends PositionedRow>(
+  rows: T[],
+): (T & { isTie: boolean; isWinner: boolean })[] => {
+  // Distinct sides holding each position
+  const sidesAt = new Map<number, Set<string>>();
+  rows.forEach((row, idx) => {
+    const sides = sidesAt.get(row.position) ?? new Set<string>();
+    sides.add(sideKey(row, idx));
+    sidesAt.set(row.position, sides);
+  });
+
+  const manualWinner = rows.length === 1 || rows.some((r) => r.coop);
+  return rows.map((row) => ({
+    ...row,
+    isTie: !row.coop && sidesAt.get(row.position)!.size > 1,
+    isWinner: manualWinner ? row.isWinner : row.position === 1,
+  }));
+};
+
+// A session's positions form a competition ranking: every side (team or
+// player) sits at 1 + the number of sides ahead of it, teammates share one
+// position, and a coop session is all 1s.
+export const isValidRanking = (rows: PositionedRow[]): boolean => {
+  const sides = new Map<string, number>();
+  for (const [idx, row] of rows.entries()) {
+    const key = sideKey(row, idx);
+    if (sides.has(key) && sides.get(key) !== row.position) return false;
+    sides.set(key, row.position);
+  }
+  const positions = [...sides.values()];
+  if (rows.some((r) => r.coop)) return positions.every((p) => p === 1);
+  return positions.every(
+    (p) => p === 1 + positions.filter((q) => q < p).length,
+  );
+};
+
+// Server side of a session write: rejects an invalid ranking, then derives
+// isTie, isWinner and winContrib from position, whatever the client sent.
+export const validateAndDeriveRows = <
+  T extends PositionedRow & { numPlayers: number },
+>(
+  rows: T[],
+) =>
+  isValidRanking(rows)
+    ? deriveTieAndWinner(rows).map((row) => ({
+        ...row,
+        winContrib: getWinContrib(row.numPlayers, row.isWinner),
+      }))
+    : null;

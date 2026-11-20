@@ -22,11 +22,7 @@ import type { FavouriteGame } from "@/db/schema/profile";
 import { updateShowcaseSlots } from "@/app/(account)/dashboard/action";
 import type { GameElo } from "@/app/(account)/dashboard/data";
 import { CalibratingMark, ELO_TIER_CLASS } from "@/components/GameSessionCard";
-import {
-  sessionResult,
-  sessionType,
-  type SessionResult,
-} from "@/components/dashboard/stats/shared";
+import { sessionResult, sessionType } from "@/components/dashboard/stats/shared";
 import { eloTier, isCalibrated } from "@/utils/elo";
 
 interface DashboardProfileCardProps {
@@ -51,14 +47,10 @@ const NUM_SHOWCASE_SLOTS = 2;
 const LONG_PRESS_MS = 500;
 
 // Co-op/solo sessions are blue regardless of outcome. Competitive and team
-// sessions: a tie is orange, a win green, and anything short of a win red.
+// sessions: a win green, and anything short of a win red.
 // Rated sessions get a ring.
-const SESSION_RESULT_DOT: Record<
-  Exclude<SessionResult, "all">,
-  string
-> = {
+const SESSION_RESULT_DOT: Record<"win" | "loss", string> = {
   win: "bg-emerald-500",
-  tied: "bg-amber-500",
   loss: "bg-destructive",
 };
 

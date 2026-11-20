@@ -47,7 +47,7 @@ const ResultMarkers: React.FC<{ group: StandingGroup<SessionPagePlayer> }> = ({
         Winner
       </span>
     )}
-    {group.tied && (
+    {group.members[0].isTie && (
       <span className="inline-flex items-center gap-1 rounded-full bg-accent-2/25 px-1.5 py-0.5 text-xs font-semibold text-[oklch(45%_0.08_203)] dark:text-accent-2">
         <Handshake className="size-3" />
         Tied

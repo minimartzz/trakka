@@ -73,8 +73,8 @@ const GamesTab: React.FC<GamesTabProps> = ({
 
       stats.plays += 1;
       if (result === "win") stats.wins += 1;
-      else if (result === "tied") stats.ties += 1;
       else stats.losses += 1;
+      if (session.isTied) stats.ties += 1;
       if (session.datePlayed > stats.lastPlayed) {
         stats.lastPlayed = session.datePlayed;
       }
