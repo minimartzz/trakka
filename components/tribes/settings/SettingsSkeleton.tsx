@@ -18,6 +18,13 @@ const SettingsSkeleton = () => (
         <Skeleton className="h-16 w-full" />
       </div>
 
+      {/* Visibility */}
+      <div>
+        <Skeleton className="mb-2 h-5 w-24" />
+        <Skeleton className="mb-6 h-4 w-64" />
+        <Skeleton className="h-18 w-full" />
+      </div>
+
       {/* Players */}
       <div>
         <Skeleton className="mb-2 h-5 w-24" />

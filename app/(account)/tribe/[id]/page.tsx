@@ -16,7 +16,8 @@ import {
   getTribeMemberElos,
   getTribeMembers,
 } from "@/app/(account)/tribe/[id]/action";
-import { notFound } from "next/navigation";
+import { getTribeMembership } from "@/utils/auth";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import TribeLoading from "./loading";
 
@@ -37,6 +38,12 @@ const TribeContent = async ({
   params: Promise<{ id: string }>;
 }) => {
   const tribeId = (await params).id;
+
+  // The dashboard is members-only; everyone else gets the public page
+  if (!(await getTribeMembership(tribeId))) {
+    redirect(`/tribes/${tribeId}`);
+  }
+
   // Fetch user and tribe data in parallel for better performance
   const [
     user,

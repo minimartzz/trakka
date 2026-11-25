@@ -67,8 +67,8 @@ export async function searchAddableProfiles(groupId: string, query: string) {
 
 /**
  * Applies every staged settings change in one transaction:
- * tribe details plus the full member list (additions, removals, role
- * changes). The submitted list is the desired final membership; the server
+ * tribe details, visibility, plus the full member list (additions, removals,
+ * role changes). The submitted list is the desired final membership; the server
  * re-derives all safety rules from the database rather than trusting the
  * client.
  */
@@ -88,6 +88,7 @@ export async function saveTribeSettings(
   const groupName = (formData.get("groupName") as string)?.trim();
   const description = (formData.get("description") as string)?.trim() ?? "";
   const image = formData.get("groupImage") as string;
+  const isPublic = formData.get("isPublic");
 
   if (!groupName || groupName.length > 80)
     return { success: false, message: "Group name must be 1–80 characters" };
@@ -96,6 +97,9 @@ export async function saveTribeSettings(
       success: false,
       message: "Description must be 500 characters or fewer",
     };
+
+  if (isPublic !== "true" && isPublic !== "false")
+    return { success: false, message: "Invalid visibility value" };
 
   // Membership validation
   if (membersUpdate.length === 0)
@@ -166,6 +170,7 @@ export async function saveTribeSettings(
           name: groupName,
           description,
           image,
+          isPublic: isPublic === "true",
           lastUpdated: format(new Date(), "yyyy-MM-dd"),
         })
         .where(eq(groupTable.id, groupId));
