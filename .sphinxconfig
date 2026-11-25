@@ -8,8 +8,7 @@
     "pre-commit"
   ],
   "branches": [
-    "main",
-    "master"
+    "dev"
   ],
   "remotes": [
     "*"
