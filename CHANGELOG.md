@@ -2,6 +2,25 @@
 
 All notable changes to Trakka are recorded in this changelog
 
+## [0.9.0] Public Tribe Pages - 2026-12-06
+
+### Added
+
+- Public tribes pages are now accessible!
+- New share button on tribes page to share your tribe with the world. Note: All tribes are public by default
+
+### Changed
+
+- Global search bar now links to tribes pages and public tribes pages
+- Revamped how player’s scores are added in session recording page. Previous iteration was confusing
+- Share button on the user’s dashboard now links to the user’s public profile page
+
+### Fix
+
+- Ties are now determined directly from position through new session creation mechanics — does not fix past matches though, users will need to manually fix these themselves
+- Global search bar no longer appears over sidebar on mobile view
+- Activity log and Invite friends popovers disappear upon interaction
+
 ## [0.8.0] Public Players Pages - 2026-11-16
 
 ### Added
