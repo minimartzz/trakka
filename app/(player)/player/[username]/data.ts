@@ -1,7 +1,8 @@
 import { gameTable } from "@/db/schema/game";
+import { groupTable } from "@/db/schema/group";
 import { profileTable } from "@/db/schema/profile";
 import { db } from "@/utils/db";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { cache } from "react";
 
 // Who the public player page is about. Uncached on purpose: visibility must
@@ -41,4 +42,14 @@ export async function getGameImages(gameIds: number[]) {
     .from(gameTable)
     .where(inArray(gameTable.id, gameIds));
   return Object.fromEntries(rows.map((r) => [r.id, r.imageUrl]));
+}
+
+// Which of these tribes are public, so their names can link to /tribes/[id]
+export async function getPublicTribeIds(tribeIds: string[]) {
+  if (tribeIds.length === 0) return new Set<string>();
+  const rows = await db
+    .select({ id: groupTable.id })
+    .from(groupTable)
+    .where(and(inArray(groupTable.id, tribeIds), eq(groupTable.isPublic, true)));
+  return new Set(rows.map((r) => r.id));
 }

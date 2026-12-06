@@ -16,6 +16,7 @@ import {
   Users2,
   Dices,
   BicepsFlexed,
+  Eye,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -279,6 +280,15 @@ const TribeHeader: React.FC<TribeHeaderProps> = ({
                 Created by: @{creatorUsername}
               </span>
             </motion.div>
+
+            <div className="mt-4 flex justify-center lg:justify-start">
+              <Button variant="outline" size="sm" className="h-11 gap-2 sm:h-8" asChild>
+                <Link href={`/tribes/${tribeId}`}>
+                  <Eye className="h-4 w-4" />
+                  View Public Page
+                </Link>
+              </Button>
+            </div>
           </motion.div>
 
           {/* Header Controls - Desktop position */}

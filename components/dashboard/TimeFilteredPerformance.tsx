@@ -16,7 +16,10 @@ import {
   Users,
   Dices,
   Swords,
+  Eye,
 } from "lucide-react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -99,14 +102,22 @@ const formatRelativeDate = (dateString: string): string => {
 
 // ─── Page Heading ─────────────────────────────────────────────────────────────
 
-const PageHeading: React.FC = () => (
-  <div>
-    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-      My Performance
-    </h1>
-    <p className="text-sm text-muted-foreground mt-1">
-      Track your stats across all tribes
-    </p>
+const PageHeading: React.FC<{ username: string }> = ({ username }) => (
+  <div className="flex items-center justify-between gap-3 sm:justify-start sm:gap-4">
+    <div>
+      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+        My Performance
+      </h1>
+      <p className="text-sm text-muted-foreground mt-1">
+        Track your stats across all tribes
+      </p>
+    </div>
+    <Button variant="outline" size="sm" className="h-11 shrink-0 gap-2 sm:h-8" asChild>
+      <Link href={`/player/${username}`}>
+        <Eye className="h-4 w-4" />
+        View Public Page
+      </Link>
+    </Button>
   </div>
 );
 
@@ -358,7 +369,7 @@ const TimeFilteredPerformance: React.FC<TimeFilteredPerformanceProps> = ({
   if (sessions.length === 0) {
     return (
       <div className="space-y-8">
-        <PageHeading />
+        <PageHeading username={profile.username} />
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -386,7 +397,7 @@ const TimeFilteredPerformance: React.FC<TimeFilteredPerformanceProps> = ({
         transition={{ duration: 0.3 }}
         className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
       >
-        <PageHeading />
+        <PageHeading username={profile.username} />
         <TimeframeFilter
           timeframe={timeframe}
           onTimeframeChange={handleTimeframeChange}

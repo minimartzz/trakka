@@ -23,7 +23,7 @@ const VisibilitySection = ({
         <label htmlFor="public-tribe" className="space-y-1">
           <span className="block text-sm font-medium">Public tribe</span>
           <span className="block text-sm text-muted-foreground">
-            Anyone with the link can see your tribe&apos;s stats.
+            Anyone can see your tribe&apos;s stats, including search engines.
           </span>
         </label>
         <Switch

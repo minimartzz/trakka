@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Roles } from "@/lib/interfaces";
 import { cn } from "@/lib/utils";
-import { absoluteUrl } from "@/lib/seo";
+import { absoluteUrl, jsonLd, tribeSchema } from "@/lib/seo";
 import { getTribeMembership } from "@/utils/auth";
 import { getCallerProfileRow } from "@/utils/fetchServerUser";
 import { getAuthUser } from "@/utils/supabase/server";
@@ -61,17 +61,19 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const tribe = await getPublicTribe(id);
-  // Shared links preview, but tribe pages stay out of search results
+  // Only public tribes are indexed; private and locked pages stay out of search
   const base: Metadata = {
-    robots: { index: false, follow: false },
     alternates: { canonical: absoluteUrl(`/tribes/${id}`) },
   };
-  if (!tribe?.isPublic) return { ...base, title: "Tribe" };
+  if (!tribe?.isPublic) {
+    return { ...base, title: "Tribe", robots: { index: false, follow: false } };
+  }
 
   const title = `${tribe.name} on Trakka`;
   const description = tribe.description || `${tribe.name}'s board game stats on Trakka`;
   return {
     ...base,
+    robots: { index: true, follow: true },
     title: tribe.name,
     description,
     openGraph: {
@@ -266,6 +268,12 @@ const TribeContent = async ({ params }: { params: TribeParams }) => {
 
   return (
     <>
+      {tribe.isPublic && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLd(tribeSchema(tribe)) }}
+        />
+      )}
       {!tribe.isPublic && (
         <p className="mb-6 rounded-lg border px-4 py-3 text-sm">
           Only members can see this
