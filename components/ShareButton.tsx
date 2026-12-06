@@ -28,6 +28,7 @@ interface ShareButtonProps {
 
 const ShareButton = ({ userId, tribes }: ShareButtonProps) => {
   const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
   const [tribeId, setTribeId] = useState<string | null>(null);
   const [tribeName, setTribeName] = useState<string | null>(null);
 
@@ -54,6 +55,7 @@ const ShareButton = ({ userId, tribes }: ShareButtonProps) => {
       }
 
       posthog.capture("tribe_invite_generated");
+      setOpen(false);
 
       // Create the invite link
       const baseUrl =
@@ -87,7 +89,7 @@ const ShareButton = ({ userId, tribes }: ShareButtonProps) => {
   };
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           className="gap-x-2 bg-accent-4 hover:bg-accent-4/80 dark:bg-accent-4/80 dark:hover:bg-accent-4"

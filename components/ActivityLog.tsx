@@ -604,6 +604,10 @@ const ActivityLog = () => {
         <div
           ref={scrollContainerRef}
           className="max-h-100 overflow-y-auto overscroll-contain"
+          // Close once a notification link is followed; the delete button isn't a link
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("a")) handleOpenChange(false);
+          }}
           onWheel={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.stopPropagation()}
         >
