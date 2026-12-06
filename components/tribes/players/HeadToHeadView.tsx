@@ -65,11 +65,8 @@ function getPlayerOverall(
     if (!player) return;
 
     gamesPlayed++;
-    if (player.isWinner) {
-      wins++;
-      const winnerCount = session.players.filter((p) => p.isWinner).length;
-      if (winnerCount > 1) ties++;
-    }
+    if (player.isWinner) wins++;
+    if (player.isTie) ties++;
 
     if (session.gameWeight !== null) {
       weightSum += session.gameWeight;

@@ -24,6 +24,7 @@ export interface SessionLogRow {
     | "gameTitle"
     | "profileId"
     | "isWinner"
+    | "isTie"
     | "position"
     | "score"
     | "victoryPoints"
@@ -79,6 +80,7 @@ export function processGameSessions(logs: SessionLogRow[]): GameSession[] {
       image: profile?.image || null,
       isAnonymous: profile?.isAnonymous ?? true,
       isWinner: compGameLog.isWinner,
+      isTie: compGameLog.isTie,
       position: compGameLog.position,
       score: compGameLog.score,
       victoryPoints: compGameLog.victoryPoints,

@@ -96,8 +96,9 @@ const GlobalSearchBar = () => {
 
   return (
     <div className="flex w-full items-center">
-      {/* Search bar - sits above the overlay so it stays usable while open */}
-      <div className="z-60 relative w-full">
+      {/* Search bar - raised above the overlay only while it's open, so it
+          doesn't cover the mobile sidebar sheet (z-50) the rest of the time */}
+      <div className={cn("relative w-full", open && "z-60")}>
         <div className="text-muted-foreground pointer-events-none absolute inset-y-0 left-0 flex items-center justify-center pl-3">
           <Search className="h-4 w-4" />
         </div>
@@ -109,7 +110,7 @@ const GlobalSearchBar = () => {
           }}
           onClick={() => setOpen(true)}
           placeholder="Search anything..."
-          className="z-60 bg-background pl-9 w-full"
+          className="bg-background pl-9 w-full"
         />
       </div>
 

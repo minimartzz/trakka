@@ -40,8 +40,10 @@ type selectablePlayersType = Awaited<
 export interface Player extends selectablePlayersType {
   id: string;
   score: number | null;
+  // Set by hand only in coop and solo sessions; otherwise derived from position
   isWinner: boolean;
-  isTie: boolean;
+  // Tied with the card above. Teammates all carry their team's link.
+  tiedWithAbove: boolean;
   // UI-only grouping key for team mode; null/undefined means a regular row.
   teamId?: string | null;
 }
@@ -158,7 +160,7 @@ const SessionForm: React.FC<SessionFormProps> = ({
         isAnonymous: false,
         score: null,
         isWinner: false,
-        isTie: false,
+        tiedWithAbove: false,
       },
       {
         id: "2",
@@ -171,7 +173,7 @@ const SessionForm: React.FC<SessionFormProps> = ({
         isAnonymous: false,
         score: null,
         isWinner: false,
-        isTie: false,
+        tiedWithAbove: false,
       },
     ],
   );
@@ -225,13 +227,15 @@ const SessionForm: React.FC<SessionFormProps> = ({
   };
 
   // Toggling team mode doesn't drop entries in player data. It expands based on the
-  // current players position
+  // current players position. Turning it on keeps ties, since each player becomes a
+  // team of one; turning it off clears them, since teammates would become tied.
   const handleTeamModeChange = (enabled: boolean) => {
     setTeamMode(enabled);
     setSubmittingPlayers((prev) =>
       prev.map((player) => ({
         ...player,
         teamId: enabled ? crypto.randomUUID() : null,
+        tiedWithAbove: enabled && player.tiedWithAbove,
       })),
     );
   };
@@ -499,7 +503,7 @@ const SessionForm: React.FC<SessionFormProps> = ({
                     ? "Log everyone in the session, then mark whether the group won or lost together."
                     : teamMode
                       ? "Group players into teams. Each team shares one score and position."
-                      : "Select player from the dropdown if they have an account else create an anonymous user. Position follows order."}
+                      : "Select player from the dropdown if they have an account else create an anonymous user. Drag cards to set the finishing order, and link cards that tied."}
                 </p>
 
                 <PlayerSessionSelection

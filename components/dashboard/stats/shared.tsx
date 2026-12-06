@@ -24,11 +24,10 @@ export const sessionType = (
 ): Exclude<SessionType, "all"> =>
   s.numPlayers === 1 ? "solo" : s.coop ? "cooperative" : "competitive";
 
-// Tie takes precedence so the filter matches what the outcome circle shows
-export const sessionResult = (
-  s: GroupedSession,
-): Exclude<SessionResult, "all"> =>
-  s.isTied ? "tied" : s.isWinner ? "win" : "loss";
+// Win or Loss comes from position alone; a tie is a separate tag (isTied),
+// so a player tied for 1st both won and tied (see Session Result in CONTEXT.md)
+export const sessionResult = (s: GroupedSession): "win" | "loss" =>
+  s.isWinner ? "win" : "loss";
 
 // Sessions ordered oldest to newest, for streaks and "first play" lookups
 export const chronological = (sessions: GroupedSession[]) =>
@@ -97,11 +96,9 @@ export const OutcomeCircle: React.FC<{
 
   const result = sessionResult(session);
   const [letter, tone] =
-    result === "tied"
-      ? ["T", "bg-amber-500/15 text-amber-600 dark:text-amber-400"]
-      : result === "win"
-        ? ["W", "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"]
-        : ["L", "bg-destructive/15 text-destructive"];
+    result === "win"
+      ? ["W", "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"]
+      : ["L", "bg-destructive/15 text-destructive"];
 
   return (
     <span

@@ -30,6 +30,7 @@ const ranked = (
       lastName: "",
       image: null,
       isWinner: opts.coop ? true : position === 1,
+      isTie: false,
       position: opts.coop ? 1 : position,
       score: null,
       victoryPoints: null,

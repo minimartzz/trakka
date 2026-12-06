@@ -20,8 +20,8 @@ import {
   getDateInfo,
   getFirstPlay,
   getScore,
-  getWinContrib,
 } from "@/utils/sessionLog";
+import { linksFromPositions } from "@/utils/tieLinks";
 import { checkUserRole, fetchSessionForEdit, updateSession } from "./action";
 import { upsertExpansionDetails } from "@/app/(generic)/session/create/action";
 import posthog from "posthog-js";
@@ -119,21 +119,23 @@ const EditSessionPage = () => {
       // means game mode was regular
       const teamMode = firstRow.teamId !== null;
 
-      // Build players list sorted by position
-      const players: Player[] = rows.map((row, idx) => ({
-        id: String(idx + 1),
-        profileId: row.profileId!,
-        firstName: row.firstName!,
-        lastName: row.lastName!,
-        username: row.username!,
-        profilePic: row.profilePic ?? "",
-        groupId: row.groupId,
-        isAnonymous: row.isAnonymous ?? false,
-        score: row.victoryPoints,
-        isWinner: row.isWinner,
-        isTie: row.isTie,
-        teamId: row.teamId !== null ? `team-${row.teamId}` : null,
-      }));
+      // Build players list sorted by position, linking cards that share one
+      const players: Player[] = linksFromPositions(
+        rows.map((row, idx) => ({
+          id: String(idx + 1),
+          profileId: row.profileId!,
+          firstName: row.firstName!,
+          lastName: row.lastName!,
+          username: row.username!,
+          profilePic: row.profilePic ?? "",
+          groupId: row.groupId,
+          isAnonymous: row.isAnonymous ?? false,
+          score: row.victoryPoints,
+          isWinner: row.isWinner,
+          teamId: row.teamId !== null ? `team-${row.teamId}` : null,
+          position: row.position,
+        })),
+      ).map(({ position: _position, ...player }) => player);
 
       const datePlayed = new Date(firstRow.datePlayed + "T00:00:00");
 
@@ -219,11 +221,6 @@ const EditSessionPage = () => {
       );
       return;
     }
-    const containWinner = submittingPlayers.some((player) => player.isWinner);
-    if (!containWinner) {
-      toast.error("At least one winner must be selected.");
-      return;
-    }
 
     // Build payload
     const datePlayed = format(date, "yyyy-MM-dd");
@@ -246,13 +243,10 @@ const EditSessionPage = () => {
     const expansionIds = expansions.map((expansion) => parseInt(expansion.id));
 
     // Team mode: All players in the team share the same position
-    // Coop: All players share the same position (1) and score
+    // Coop: every player shares position 1. Otherwise card order and tie
+    // links decide positions.
     const positionedPlayers = coop
-      ? submittingPlayers.map((player) => ({
-          ...player,
-          position: 1,
-          teamVictoryPoints: player.score,
-        }))
+      ? submittingPlayers.map((player) => ({ ...player, position: 1 }))
       : computePositions(submittingPlayers);
 
     // Team numbers represents which team the player was in
@@ -269,7 +263,7 @@ const EditSessionPage = () => {
     let payload = null;
     try {
       const promises = positionedPlayers.map(async (player) => {
-        const { position, teamVictoryPoints } = player;
+        const { position } = player;
         const score = getScore(
           position,
           numPlayers,
@@ -287,15 +281,15 @@ const EditSessionPage = () => {
           isVp,
           coop,
           sessionDescription,
-          victoryPoints: teamVictoryPoints,
+          victoryPoints: player.score,
+          // The server derives isTie, and isWinner/winContrib outside coop
+          // and solo, from position
           isWinner: player.isWinner,
           position,
-          winContrib: getWinContrib(numPlayers, player.isWinner),
           score,
           highScore: false,
           ...dateInfo,
           isFirstPlay: await getFirstPlay(String(bgg.gameId), player.profileId),
-          isTie: coop ? false : player.isTie,
           teamId: teamNumberFor(player),
           createdBy: user.id,
         };

@@ -214,7 +214,7 @@ async function queryMembershipRole(profileId: number, groupId: string) {
   return membership?.roleId ?? null;
 }
 
-async function queryRequestPending(profileId: number, groupId: string) {
+export async function queryRequestPending(profileId: number, groupId: string) {
   const [request] = await db
     .select({ id: groupJoinRequestTable.id })
     .from(groupJoinRequestTable)

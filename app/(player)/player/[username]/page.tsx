@@ -18,7 +18,7 @@ import PlayerTabs from "@/components/player/PlayerTabs";
 import SessionFrequencyChart from "@/components/player/SessionFrequencyChart";
 import TopTagsChart from "@/components/player/TopTagsChart";
 import { Skeleton } from "@/components/ui/skeleton";
-import { absoluteUrl } from "@/lib/seo";
+import { absoluteUrl, jsonLd, playerSchema } from "@/lib/seo";
 import {
   averageComplexity,
   averageWpa,
@@ -37,7 +37,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getGameImages, getPlayerProfile, type PlayerProfile } from "./data";
+import {
+  getGameImages,
+  getPlayerProfile,
+  getPublicTribeIds,
+  type PlayerProfile,
+} from "./data";
 
 type PlayerParams = Promise<{ username: string }>;
 
@@ -48,17 +53,19 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { username } = await params;
   const profile = await getPlayerProfile(username);
-  // Shared links preview, but player pages stay out of search results
+  // Only public profiles are indexed; private pages stay out of search
   const base: Metadata = {
-    robots: { index: false, follow: false },
     alternates: { canonical: absoluteUrl(`/player/${username}`) },
   };
-  if (!profile?.isPublic) return { ...base, title: "Player" };
+  if (!profile?.isPublic) {
+    return { ...base, title: "Player", robots: { index: false, follow: false } };
+  }
 
   const name = `${profile.firstName} ${profile.lastName}`;
   const description = `${name}'s board game stats on Trakka`;
   return {
     ...base,
+    robots: { index: true, follow: true },
     title: `${name} (@${profile.username})`,
     description,
     openGraph: {
@@ -93,7 +100,11 @@ const PlayerStats = async ({ profile }: { profile: PlayerProfile }) => {
   ).filter((s) => s.isPlayer);
   const latest = sessions[0];
   const today = new Date();
-  const images = await getGameImages([...new Set(sessions.map((s) => s.gameId))]);
+  const [images, publicTribeIds] = await Promise.all([
+    getGameImages([...new Set(sessions.map((s) => s.gameId))]),
+    getPublicTribeIds([...new Set(sessions.map((s) => s.tribeId))]),
+  ]);
+  const tribe = topTribe(sessions);
   const favouriteIds = new Set(profile.favouriteGames.map((g) => g.bggId));
   const games = playedGames(sessions, elos, favouriteIds).map((g) => ({
     ...g,
@@ -119,6 +130,7 @@ const PlayerStats = async ({ profile }: { profile: PlayerProfile }) => {
               session={latest}
               profileId={profile.id}
               image={images[latest.gameId] ?? null}
+              tribeIsPublic={publicTribeIds.has(latest.tribeId)}
             />
           </div>
         )}
@@ -134,7 +146,8 @@ const PlayerStats = async ({ profile }: { profile: PlayerProfile }) => {
                 complexity={averageComplexity(sessions)}
                 topGame={mostPlayedGame(sessions)}
                 topElo={highestEloGame(elos, sessions)}
-                tribe={topTribe(sessions)}
+                tribe={tribe}
+                tribeIsPublic={tribe !== null && publicTribeIds.has(tribe.tribeId)}
               />
               <SessionFrequencyChart
                 weeks={weeklySessions(sessions, today)}
@@ -178,6 +191,12 @@ const PlayerContent = async ({ params }: { params: PlayerParams }) => {
 
   return (
     <>
+      {profile.isPublic && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLd(playerSchema(profile)) }}
+        />
+      )}
       {!profile.isPublic && (
         <p className="mb-6 rounded-lg border px-4 py-3 text-sm">
           Only you can see this -{" "}

@@ -121,7 +121,6 @@ const RecordsTab: React.FC<RecordsTabProps> = ({
           best = { length: run.length, from: run.from, to: s };
         }
       } else {
-        // Ties also end streaks
         run = { length: 0, from: null };
       }
 
@@ -472,12 +471,10 @@ const RivalryCard: React.FC<RivalryCardProps> = ({
                   "flex size-5 shrink-0 items-center justify-center rounded text-[10px] font-black",
                   result === "win"
                     ? "bg-emerald-500/15 text-emerald-500"
-                    : result === "tied"
-                      ? "bg-amber-500/15 text-amber-500"
-                      : "bg-red-500/15 text-red-400",
+                    : "bg-red-500/15 text-red-400",
                 )}
               >
-                {result === "win" ? "W" : result === "tied" ? "T" : "L"}
+                {result === "win" ? "W" : "L"}
               </span>
               <span className="flex-1 truncate text-xs font-medium">
                 {session.gameTitle}

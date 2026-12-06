@@ -96,9 +96,9 @@ const LatestSessionCard: React.FC<LatestSessionCardProps> = ({
             <div className="flex flex-1 flex-col gap-4 sm:flex-row">
               {/* ── Game image ─────────────────────────────────────────── */}
               <div className="relative h-32 w-full shrink-0 overflow-hidden rounded-lg bg-muted sm:aspect-square sm:h-auto sm:w-auto">
-                {session.gameImage ? (
+                {session.gameImageFull || session.gameImage ? (
                   <Image
-                    src={session.gameImage}
+                    src={(session.gameImageFull || session.gameImage)!}
                     alt={session.gameTitle}
                     fill
                     sizes="(max-width: 640px) 100vw, 144px"

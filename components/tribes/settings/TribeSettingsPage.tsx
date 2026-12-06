@@ -8,6 +8,7 @@ import {
 } from "@/app/(account)/tribe/[id]/edit/data";
 import DetailsSection from "@/components/tribes/settings/DetailsSection";
 import PlayersSection from "@/components/tribes/settings/PlayersSection";
+import VisibilitySection from "@/components/tribes/settings/VisibilitySection";
 import { MemberRow } from "@/components/tribes/settings/MembersSection";
 import { Button } from "@/components/ui/button";
 import { Roles } from "@/lib/interfaces";
@@ -35,6 +36,7 @@ const TribeSettingsPage = ({
   currentProfileId,
 }: TribeSettingsPageProps) => {
   const [imageUrl, setImageUrl] = useState<string | null>(tribe.image);
+  const [isPublic, setIsPublic] = useState(tribe.isPublic);
   // The Members tab only shows real members; anonymous members are managed
   // in their own tab. They must still be preserved in the saved list, so we
   // keep them aside and merge them back into the payload on Save.
@@ -56,6 +58,7 @@ const TribeSettingsPage = ({
     }
 
     formData.append("groupImage", imageUrl || GENERIC_GROUP_URL);
+    formData.append("isPublic", String(isPublic));
     const result = await saveTribeSettings(
       tribe.id,
       formData,
@@ -88,6 +91,11 @@ const TribeSettingsPage = ({
           imageUrl={imageUrl}
           defaultImageUrl={GENERIC_GROUP_URL}
           onImageUrlChange={setImageUrl}
+        />
+
+        <VisibilitySection
+          isPublic={isPublic}
+          onIsPublicChange={setIsPublic}
         />
 
         <PlayersSection

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { SITE_URL } from "@/lib/seo";
 import { Check, Copy, Eye, Link2, Share } from "lucide-react";
+import Link from "next/link";
 import React, { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -104,7 +105,7 @@ const AccountsTab = ({ username, isPublic: initialIsPublic }: AccountsTabProps) 
             <label htmlFor="public-profile" className="space-y-1">
               <span className="block text-sm font-medium">Public profile</span>
               <span className="block text-sm text-muted-foreground">
-                Anyone with the link can see your stats.
+                Anyone can see your stats, including search engines.
               </span>
             </label>
             <Switch
@@ -115,35 +116,50 @@ const AccountsTab = ({ username, isPublic: initialIsPublic }: AccountsTabProps) 
             />
           </div>
 
-          {isPublic && (
-            <div className="mt-4 flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center">
+          {/* View is always offered: a private owner still sees their own page */}
+          <div className="mt-4 flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center">
+            {isPublic && (
               <span className="min-w-0 flex-1 truncate rounded-md border bg-muted/40 px-3 py-2 font-mono text-sm">
                 {profileUrl}
               </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  onClick={handleCopy}
-                  className="h-11 flex-1 gap-2 sm:h-9 sm:flex-none"
-                >
-                  {copied ? (
-                    <Check className="h-4 w-4" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
-                  {copied ? "Copied" : "Copy"}
-                </Button>
-                {/* Signal violet marks share actions (DESIGN.md), as in ShareButton */}
-                <Button
-                  onClick={handleShare}
-                  className="h-11 flex-1 gap-2 bg-accent-4 text-white hover:bg-accent-4/80 sm:h-9 sm:flex-none dark:bg-accent-4/80 dark:hover:bg-accent-4"
-                >
-                  <Share className="h-4 w-4" />
-                  Share
-                </Button>
-              </div>
+            )}
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="h-11 flex-1 gap-2 sm:h-9 sm:flex-none"
+                asChild
+              >
+                <Link href={`/player/${username}`}>
+                  <Eye className="h-4 w-4" />
+                  View Public Page
+                </Link>
+              </Button>
+              {isPublic && (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={handleCopy}
+                    className="h-11 flex-1 gap-2 sm:h-9 sm:flex-none"
+                  >
+                    {copied ? (
+                      <Check className="h-4 w-4" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                    {copied ? "Copied" : "Copy"}
+                  </Button>
+                  {/* Signal violet marks share actions (DESIGN.md), as in ShareButton */}
+                  <Button
+                    onClick={handleShare}
+                    className="h-11 flex-1 gap-2 bg-accent-4 text-white hover:bg-accent-4/80 sm:h-9 sm:flex-none dark:bg-accent-4/80 dark:hover:bg-accent-4"
+                  >
+                    <Share className="h-4 w-4" />
+                    Share
+                  </Button>
+                </>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </section>
     </div>

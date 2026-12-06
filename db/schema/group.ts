@@ -1,5 +1,6 @@
 import { relations } from "drizzle-orm";
 import {
+  boolean,
   date,
   integer,
   pgTable,
@@ -19,6 +20,7 @@ export const groupTable = pgTable("group", {
   description: text("description").notNull(),
   gamesPlayed: integer("games_played").notNull().default(0),
   image: text("image").notNull(),
+  isPublic: boolean("is_public").notNull().default(true),
   createdBy: integer("created_by").notNull(),
   dateCreated: date("date_created").notNull(),
   lastUpdated: date("last_updated").notNull(),

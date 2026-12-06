@@ -195,7 +195,9 @@ const DashboardDetailedStats: React.FC<DashboardDetailedStatsProps> = ({
       sessions.filter(
         (s) =>
           (type === "all" || sessionType(s) === type) &&
-          (result === "all" || (s.isPlayer && sessionResult(s) === result)),
+          (result === "all" ||
+            (s.isPlayer &&
+              (result === "tied" ? s.isTied : sessionResult(s) === result))),
       ),
     [sessions, type, result],
   );

@@ -17,6 +17,7 @@ import {
   lockGamesForElo,
   replayGameElo,
 } from "@/utils/eloReplay";
+import { validateAndDeriveRows } from "@/utils/sessionLog";
 
 type CompGameLog = typeof compGameLogTable.$inferInsert;
 
@@ -121,7 +122,11 @@ export async function fetchSessionForEdit(sessionId: string) {
       .innerJoin(tribeDetails, eq(compGameLogTable.groupId, tribeDetails.id))
       .innerJoin(gameDetails, eq(compGameLogTable.gameId, gameDetails.id))
       .where(eq(compGameLogTable.sessionId, sessionId))
-      .orderBy(compGameLogTable.position);
+      .orderBy(
+        compGameLogTable.position,
+        compGameLogTable.teamId,
+        compGameLogTable.id,
+      );
 
     if (rows.length === 0) {
       return { success: false, message: "Session not found" };
@@ -185,10 +190,12 @@ export async function updateSession(
     score: number | null;
     isVp: boolean;
   }[],
-  newPayload: CompGameLog[],
+  // isTie is derived here, from position
+  submitted: Omit<CompGameLog, "isTie">[],
   expansionIds: number[] = [],
 ) {
-  if (newPayload.length === 0) {
+  const newPayload = validateAndDeriveRows(submitted);
+  if (!newPayload || newPayload.length === 0) {
     return { success: false };
   }
 

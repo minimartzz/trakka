@@ -11,11 +11,10 @@ export const requireAuth = cache(async () => {
   return user;
 });
 
-export const requireTribeMembership = cache(async (groupId: string) => {
-  const user = await requireAuth();
-
+// The caller's place in a tribe; null for non-members and logged-out visitors
+export const getTribeMembership = cache(async (groupId: string) => {
   const callerProfile = await getCallerProfileRow();
-  if (!callerProfile) throw new Error("Unauthorized");
+  if (!callerProfile) return null;
 
   const [membership] = await db
     .select({ roleId: profileGroupTable.roleId })
@@ -26,9 +25,18 @@ export const requireTribeMembership = cache(async (groupId: string) => {
         eq(profileGroupTable.profileId, callerProfile.id),
       ),
     );
+  if (!membership) return null;
+
+  return { profileId: callerProfile.id, roleId: membership.roleId };
+});
+
+export const requireTribeMembership = cache(async (groupId: string) => {
+  const user = await requireAuth();
+
+  const membership = await getTribeMembership(groupId);
   if (!membership) throw new Error("Forbidden");
 
-  return { user, profileId: callerProfile.id, roleId: membership.roleId };
+  return { user, ...membership };
 });
 
 export const requireTribeAdmin = cache(async (groupId: string) => {

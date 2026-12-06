@@ -42,3 +42,18 @@ _Avoid_: VP session, ranked session
 **Session Rating**:
 The 0–5 star score a player gives a session.
 _Avoid_: rating (on its own)
+
+**Position**:
+A player's finishing place in a competitive session, using competition ranking: places that share a position skip the ones after them (1, 1, 3, 4, 4, 6). Teammates share their team's position. Every player in a coop session is position 1. Position is the source of truth for every tie and winner.
+_Avoid_: rank, place number
+
+**Tied**:
+A player whose position is shared by another player or team. Teammates are never tied with each other: a team's players are tied only when the whole team shares its position with another team. Coop sessions are never tied. Stored as `is_tie`, derived from position on every save.
+_Avoid_: draw, drawn
+
+**Winner**:
+In a competitive session with 2+ players, every player in position 1. Several winners always means a tie for 1st, or a winning team. Such a session always has a winner. In a coop session the group wins or loses together, and a solo player records Won or Lost.
+
+**Session Result**:
+A player's result for a session: **Win** when in position 1 (they are a Winner), **Loss** otherwise. Being Tied is separate and never changes it, so a player tied for 1st both won and tied. Every result, filter and count uses this, and every Tie filter or count uses Tied at any position.
+_Avoid_: outcome (on its own)

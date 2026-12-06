@@ -4,6 +4,9 @@ import { updateSession } from "@/utils/supabase/middleware";
 // /session/<id>, but not /session/create or /session/edit/<id>
 const SESSION_PAGE = /^\/session\/(?!(?:create|edit)$)[^/]+$/;
 
+// /tribe/<id>, but not /tribe/<id>/edit
+const TRIBE_PAGE = /^\/tribe\/([^/]+)\/?$/;
+
 export async function proxy(request: NextRequest) {
   // update user's auth session
   const { response, user } = await updateSession(request);
@@ -27,6 +30,15 @@ export async function proxy(request: NextRequest) {
     loginUrl.search = "";
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl, { headers: response.headers });
+  }
+
+  // Logged-out visitors opening a shared tribe link get its public page. The
+  // account layout would send them to login before the tribe page renders.
+  const tribeId = TRIBE_PAGE.exec(pathname)?.[1];
+  if (!user && tribeId) {
+    const publicTribeUrl = request.nextUrl.clone();
+    publicTribeUrl.pathname = `/tribes/${tribeId}`;
+    return NextResponse.redirect(publicTribeUrl, { headers: response.headers });
   }
 
   // Add invite link to cookies on /join

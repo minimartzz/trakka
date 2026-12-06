@@ -70,7 +70,7 @@ const toCsv = (userId: number, sessions: GroupedSession[]): string => {
       s.tribe,
       String(s.players.length),
       me?.position ? positionOrdinalSuffix(me.position) : "",
-      s.isWinner ? "Win" : s.isLoser ? "Loss" : s.isTied ? "Tie" : "",
+      s.isPlayer ? `${s.isWinner ? "Win" : "Loss"}${s.isTied ? ", Tied" : ""}` : "",
       me?.score !== null && me?.score !== undefined ? me.score.toFixed(2) : "",
     ];
   });
@@ -146,7 +146,7 @@ const SessionDetails: React.FC<{
             <Badge className="border-emerald-500/30 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400">
               Win
             </Badge>
-          ) : session.isLoser ? (
+          ) : session.isPlayer ? (
             <Badge variant="destructive">Loss</Badge>
           ) : (
             <Badge

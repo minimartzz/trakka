@@ -1,5 +1,6 @@
 // Layout for public players page
 import Image from "next/image";
+import Link from "next/link";
 import {
   differenceInCalendarDays,
   format,
@@ -69,7 +70,9 @@ export const LatestSessionBanner: React.FC<{
   profileId: number;
   // Full-size game image; the session only carries the thumbnail
   image: string | null;
-}> = ({ session, profileId, image }) => {
+  // Private tribes have no public page to link to
+  tribeIsPublic: boolean;
+}> = ({ session, profileId, image, tribeIsPublic }) => {
   const me = session.players.find((p) => p.profileId === profileId);
   if (!me) return null;
 
@@ -99,6 +102,18 @@ export const LatestSessionBanner: React.FC<{
             </h2>
             <p className="text-sm text-muted-foreground">
               {format(parseISO(session.datePlayed), "EEE d MMM yyyy")}
+            </p>
+            <p className="truncate text-sm text-muted-foreground">
+              {tribeIsPublic ? (
+                <Link
+                  href={`/tribes/${session.tribeId}`}
+                  className="font-semibold underline-offset-4 hover:underline"
+                >
+                  {session.tribe}
+                </Link>
+              ) : (
+                session.tribe
+              )}
             </p>
           </div>
           <div
@@ -227,13 +242,20 @@ const NamedHighlight: React.FC<{
   mesh: string;
   name: string | undefined;
   detail: React.ReactNode;
-}> = ({ label, mesh, name = "-", detail }) => (
+  href?: string;
+}> = ({ label, mesh, name = "-", detail, href }) => (
   <HighlightCard label={label} mesh={mesh}>
     <div
       title={name}
       className={cn("line-clamp-2 font-display font-bold leading-tight wrap-break-word", fitText(name))}
     >
-      {name}
+      {href ? (
+        <Link href={href} className="underline-offset-4 hover:underline">
+          {name}
+        </Link>
+      ) : (
+        name
+      )}
     </div>
     {detail && (
       <div className="mt-1 font-display text-xl font-bold leading-tight text-muted-foreground">
@@ -252,7 +274,8 @@ export const RecordsStrip: React.FC<{
   topGame: ReturnType<typeof mostPlayedGame>;
   topElo: ReturnType<typeof highestEloGame>;
   tribe: ReturnType<typeof topTribe>;
-}> = ({ wpa, sessionCount, complexity, topGame, topElo, tribe }) => (
+  tribeIsPublic: boolean;
+}> = ({ wpa, sessionCount, complexity, topGame, topElo, tribe, tribeIsPublic }) => (
   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
     <StatHighlight label="Sessions" mesh={MESH.sessions} value={sessionCount} />
     <StatHighlight label="Average WPA" mesh={MESH.wpa} value={formatWpa(wpa)} />
@@ -290,6 +313,7 @@ export const RecordsStrip: React.FC<{
       label="Top Tribe"
       mesh={MESH.tribe}
       name={tribe?.name}
+      href={tribe && tribeIsPublic ? `/tribes/${tribe.tribeId}` : undefined}
       detail={tribe && plural(tribe.count, "session")}
     />
   </div>

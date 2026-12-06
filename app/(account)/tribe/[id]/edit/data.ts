@@ -16,6 +16,7 @@ export async function getSettingsTribe(groupId: string) {
       name: groupTable.name,
       description: groupTable.description,
       image: groupTable.image,
+      isPublic: groupTable.isPublic,
     })
     .from(groupTable)
     .where(eq(groupTable.id, groupId));

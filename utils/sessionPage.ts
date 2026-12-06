@@ -123,13 +123,11 @@ export interface StandingGroup<P> {
   key: string;
   teamId: number | null;
   position: number;
-  // Another place shares this position
-  tied: boolean;
   members: P[];
 }
 
 // Standings in finishing order. Teammates share a position, so a team is one
-// place; ties are places that share a position.
+// place.
 export function standingGroups<
   P extends { profileId: number; teamId: number | null; position: number },
 >(players: P[]): StandingGroup<P>[] {
@@ -141,7 +139,6 @@ export function standingGroups<
       key,
       teamId: player.teamId,
       position: player.position,
-      tied: false,
       members: [],
     };
     group.members.push(player);
@@ -149,9 +146,5 @@ export function standingGroups<
   }
 
   // Stable sort keeps the given order within a shared position
-  const ordered = [...groups.values()].sort((a, b) => a.position - b.position);
-  return ordered.map((group) => ({
-    ...group,
-    tied: ordered.some((g) => g !== group && g.position === group.position),
-  }));
+  return [...groups.values()].sort((a, b) => a.position - b.position);
 }
