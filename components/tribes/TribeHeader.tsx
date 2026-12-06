@@ -12,6 +12,7 @@ import {
   Calendar,
   Crown,
   Settings,
+  Share,
   Users2,
   Dices,
   BicepsFlexed,
@@ -21,6 +22,8 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import RequestInbox from "./RequestInbox";
 import { type TribeAdmin } from "@/types/tribes";
+import { SITE_URL } from "@/lib/seo";
+import { toast } from "sonner";
 
 interface TribeHeaderProps {
   tribeId: string;
@@ -62,16 +65,72 @@ const TribeHeader: React.FC<TribeHeaderProps> = ({
   isAdmin,
   userId,
 }) => {
+  const handleShare = async () => {
+    const url = `${SITE_URL}/tribes/${tribeId}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${tribeName} on Trakka`,
+          text: `Check out ${tribeName} on Trakka`,
+          url,
+        });
+      } catch (error) {
+        if ((error as Error).name !== "AbortError") {
+          console.error("Error sharing tribe link", error);
+          toast.error("Failed to open share menu");
+        }
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copied to clipboard!");
+    } catch {
+      toast.error("Couldn't copy the link");
+    }
+  };
+
+  const shareButton = (
+    <Button
+      onClick={handleShare}
+      aria-label="Share tribe"
+      className="h-9 w-9 gap-2 rounded-full p-0 bg-accent-4 text-white hover:bg-accent-4/80 dark:bg-accent-4/80 dark:hover:bg-accent-4 sm:w-fit sm:px-4 sm:rounded-md"
+    >
+      <Share className="h-4 w-4" />
+      <span className="hidden sm:block">Share</span>
+    </Button>
+  );
+
   return (
     <div className="relative overflow-hidden">
       {/* Background gradient overlay */}
       <div className="absolute inset-0 bg-linear-to-br from-primary/5 via-transparent to-accent-3/5 dark:from-primary/10 dark:to-accent-3/10" />
 
-      {/* Decorative circles */}
-      {/* <div className="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-primary/5 blur-3xl" />
-      <div className="absolute -bottom-10 -left-10 w-48 h-48 rounded-full bg-accent-3/5 blur-3xl" /> */}
+      <div className="relative px-4 pt-14 pb-6 sm:px-8 sm:py-10">
+        {/* Header controls - Mobile position (top right of banner) */}
+        <div className="absolute top-3 right-3 sm:hidden flex gap-2">
+          {isSuperAdmin && (
+            <RequestInbox
+              profileId={userId}
+              tribeId={tribeId}
+              tribeImageUrl={tribeImage}
+            />
+          )}
+          {shareButton}
+          {isSuperAdmin && (
+            <Button
+              size="icon"
+              variant="secondary"
+              className="h-9 w-9 rounded-full shadow-lg bg-gray-300 dark:bg-gray-500"
+              asChild
+            >
+              <Link href={`/tribe/${tribeId}/edit`}>
+                <Settings className="h-4 w-4" />
+              </Link>
+            </Button>
+          )}
+        </div>
 
-      <div className="relative px-4 py-6 sm:px-8 sm:py-10">
         <div className="flex flex-col items-center gap-6 lg:flex-row lg:items-start lg:gap-8">
           {/* Tribe Image Section */}
           <motion.div
@@ -94,31 +153,6 @@ const TribeHeader: React.FC<TribeHeaderProps> = ({
                 />
               </div>
             </div>
-
-            {/* Admin controls - Mobile position */}
-            {isSuperAdmin && (
-              <div>
-                <div className="absolute -top-2 -right-2 sm:hidden flex gap-2">
-                  <Button
-                    size="icon"
-                    variant="secondary"
-                    className="h-9 w-9 rounded-full shadow-lg bg-gray-300 dark:bg-gray-500"
-                    asChild
-                  >
-                    <Link href={`/tribe/${tribeId}/edit`}>
-                      <Settings className="h-4 w-4" />
-                    </Link>
-                  </Button>
-                </div>
-                <div className="absolute -top-2 -right-13 sm:hidden flex gap-2">
-                  <RequestInbox
-                    profileId={userId}
-                    tribeId={tribeId}
-                    tribeImageUrl={tribeImage}
-                  />
-                </div>
-              </div>
-            )}
           </motion.div>
 
           {/* Tribe Details Section */}
@@ -247,19 +281,22 @@ const TribeHeader: React.FC<TribeHeaderProps> = ({
             </motion.div>
           </motion.div>
 
-          {/* Admin Controls - Desktop position */}
-          {isSuperAdmin && (
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: 0.2 }}
-              className="hidden sm:flex sm:flex-row flex-col gap-3"
-            >
+          {/* Header Controls - Desktop position */}
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.3, delay: 0.2 }}
+            className="hidden sm:flex sm:flex-row flex-col gap-3"
+          >
+            {isSuperAdmin && (
               <RequestInbox
                 profileId={userId}
                 tribeId={tribeId}
                 tribeImageUrl={tribeImage}
               />
+            )}
+            {shareButton}
+            {isSuperAdmin && (
               <Button
                 variant="outline"
                 className="gap-2 bg-gray-300 dark:bg-gray-500 dark:hover:bg-gray-500/80"
@@ -270,8 +307,8 @@ const TribeHeader: React.FC<TribeHeaderProps> = ({
                   Settings
                 </Link>
               </Button>
-            </motion.div>
-          )}
+            )}
+          </motion.div>
         </div>
       </div>
     </div>
