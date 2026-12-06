@@ -24,6 +24,8 @@ import type { GameElo } from "@/app/(account)/dashboard/data";
 import { CalibratingMark, ELO_TIER_CLASS } from "@/components/GameSessionCard";
 import { sessionResult, sessionType } from "@/components/dashboard/stats/shared";
 import { eloTier, isCalibrated } from "@/utils/elo";
+import { SITE_URL } from "@/lib/seo";
+import { toast } from "sonner";
 
 interface DashboardProfileCardProps {
   firstName: string;
@@ -206,6 +208,32 @@ const DashboardProfileCard: React.FC<DashboardProfileCardProps> = ({
   showcaseSlots,
   gameElos = [],
 }) => {
+  // Same flow as the profile share in AccountsTab: native share sheet, clipboard fallback
+  const handleShare = async () => {
+    const url = `${SITE_URL}/player/${username}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "My Trakka profile",
+          text: "See how I'm doing on Trakka",
+          url,
+        });
+      } catch (error) {
+        if ((error as Error).name !== "AbortError") {
+          console.error("Error sharing profile link", error);
+          toast.error("Failed to open share menu");
+        }
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copied to clipboard!");
+    } catch {
+      toast.error("Couldn't copy the link");
+    }
+  };
+
   const [openShowcase, setOpenShowcase] = React.useState<number | null>(null);
   const [slotGameIds, setSlotGameIds] = React.useState<(number | null)[]>(
     () => {
@@ -351,9 +379,9 @@ const DashboardProfileCard: React.FC<DashboardProfileCardProps> = ({
                   </p>
                 </div>
                 <Button
-                  variant="ghost"
                   size="icon"
-                  className="shrink-0 -mt-1"
+                  onClick={handleShare}
+                  className="shrink-0 -mt-1 bg-accent-4 text-white hover:bg-accent-4/80 dark:bg-accent-4/80 dark:hover:bg-accent-4"
                   aria-label="Share profile"
                 >
                   <Share2 className="w-4 h-4" />
@@ -418,9 +446,9 @@ const DashboardProfileCard: React.FC<DashboardProfileCardProps> = ({
             </div>
 
             <Button
-              variant="ghost"
               size="icon"
-              className="shrink-0 -mr-2"
+              onClick={handleShare}
+              className="shrink-0 bg-accent-4 text-white hover:bg-accent-4/80 dark:bg-accent-4/80 dark:hover:bg-accent-4"
               aria-label="Share profile"
             >
               <Share2 className="w-4 h-4" />
