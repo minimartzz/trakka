@@ -59,9 +59,9 @@ const TribeContent = async ({
     getTribeMembers(tribeId),
     getTribeDetails(tribeId),
     getTribeGameSessions(tribeId),
-    getRollingPlayerStats({ groupId: tribeId }),
-    getDailyPlayerStats({ groupId: tribeId }),
-    getMonthlyPlayerStats({ groupId: tribeId }),
+    getRollingPlayerStats(tribeId),
+    getDailyPlayerStats(tribeId),
+    getMonthlyPlayerStats(tribeId),
     getTribeMemberElos(tribeId),
   ]);
 

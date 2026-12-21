@@ -5,9 +5,6 @@ import { gameCategoryTable } from "@/db/schema/gameCategory";
 import { gameMechanicTable } from "@/db/schema/gameMechanic";
 import { juncGameCategoryTable } from "@/db/schema/juncGameCategory";
 import { juncGameMechanicTable } from "@/db/schema/juncGameMechanic";
-import { histDailyPlayerStatsTable } from "@/db/schema/histDailyPlayerStats";
-import { histMonthlyPlayerStatsTable } from "@/db/schema/histMonthlyPlayerStats";
-import { rollingPlayerStatsTable } from "@/db/schema/rollingPlayerStats";
 import { db } from "@/utils/db";
 import { requireAuth, requireTribeMembership } from "@/utils/auth";
 import { eq } from "drizzle-orm";
@@ -44,64 +41,19 @@ export async function getTribeMemberElos(groupId: string) {
 // ========================================
 // HISTORICAL PLAYER STATS
 // ========================================
-export async function getRollingPlayerStats(params?: {
-  groupId?: string;
-  profileId?: number;
-}) {
-  if (params?.groupId) {
-    await requireTribeMembership(params.groupId);
-    return getRollingPlayerStatsByGroupCached(params.groupId);
-  }
-
-  await requireAuth();
-  return db
-    .select()
-    .from(rollingPlayerStatsTable)
-    .where(
-      params?.profileId
-        ? eq(rollingPlayerStatsTable.profileId, params.profileId)
-        : undefined,
-    );
+export async function getRollingPlayerStats(groupId: string) {
+  await requireTribeMembership(groupId);
+  return getRollingPlayerStatsByGroupCached(groupId);
 }
 
-export async function getDailyPlayerStats(params?: {
-  groupId?: string;
-  profileId?: number;
-}) {
-  if (params?.groupId) {
-    await requireTribeMembership(params.groupId);
-    return getDailyPlayerStatsByGroupCached(params.groupId);
-  }
-
-  await requireAuth();
-  return db
-    .select()
-    .from(histDailyPlayerStatsTable)
-    .where(
-      params?.profileId
-        ? eq(histDailyPlayerStatsTable.profileId, params.profileId)
-        : undefined,
-    );
+export async function getDailyPlayerStats(groupId: string) {
+  await requireTribeMembership(groupId);
+  return getDailyPlayerStatsByGroupCached(groupId);
 }
 
-export async function getMonthlyPlayerStats(params?: {
-  groupId?: string;
-  profileId?: number;
-}) {
-  if (params?.groupId) {
-    await requireTribeMembership(params.groupId);
-    return getMonthlyPlayerStatsByGroupCached(params.groupId);
-  }
-
-  await requireAuth();
-  return db
-    .select()
-    .from(histMonthlyPlayerStatsTable)
-    .where(
-      params?.profileId
-        ? eq(histMonthlyPlayerStatsTable.profileId, params.profileId)
-        : undefined,
-    );
+export async function getMonthlyPlayerStats(groupId: string) {
+  await requireTribeMembership(groupId);
+  return getMonthlyPlayerStatsByGroupCached(groupId);
 }
 
 // ========================================
