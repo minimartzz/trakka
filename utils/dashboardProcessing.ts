@@ -123,3 +123,46 @@ export function topGames(userId: number, sessions: SessionDataInterface[]) {
 
   return topGamesSorted;
 }
+
+// The player's WPA over a period: the mean score of their Rated Sessions in it,
+// across all tribes. `previous` covers the preceding period of equal length,
+// and `series` is the running mean through the period. A null range is all time.
+export function wpaInPeriod(
+  userId: number,
+  sessions: SessionDataInterface[],
+  range: { from: Date; to: Date } | null,
+): { wpa: number | null; previous: number | null; series: number[] } {
+  const scores = sessions
+    .filter((s) => s.profileId === userId && s.isVp && s.score != null)
+    .map((s) => ({
+      time: new Date(s.datePlayed).getTime(),
+      createdAt: new Date(s.createdAt).getTime(),
+      score: s.score!,
+    }))
+    .sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
+
+  const runningMeans = (rows: { score: number }[]) => {
+    let total = 0;
+    return rows.map((r, i) => (total += r.score) / (i + 1));
+  };
+
+  if (!range) {
+    const series = runningMeans(scores);
+    return { wpa: series.at(-1) ?? null, previous: null, series };
+  }
+
+  const from = range.from.getTime();
+  const to = range.to.getTime();
+  const series = runningMeans(
+    scores.filter((s) => s.time >= from && s.time <= to),
+  );
+  const previous = runningMeans(
+    scores.filter((s) => s.time >= from - (to - from) && s.time < from),
+  );
+
+  return {
+    wpa: series.at(-1) ?? null,
+    previous: previous.at(-1) ?? null,
+    series,
+  };
+}
