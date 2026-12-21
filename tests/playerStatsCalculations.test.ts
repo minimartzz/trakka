@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { SelectHistDailyPlayerStats } from "@/db/schema/histDailyPlayerStats";
+import type { SelectRollingPlayerStats } from "@/db/schema/rollingPlayerStats";
 import {
   calculateBadges,
   calculateComparativeStats,
   calculateHeadToHead,
   calculatePlayerGameStatsDetailed,
+  calculateWpaDelta,
+  calculateWpaSparkline,
 } from "@/utils/playerStatsCalculations";
 import type { GameSession, MemberElo, TribeMember } from "@/types/tribes";
 
@@ -620,5 +624,63 @@ describe("Head-to-head", () => {
 
     expect(h2h.currentStreak).toEqual({ profileId: 2, streak: 1 });
     expect(h2h.pastStreaks).toEqual([{ profileId: 1, streak: 2 }]);
+  });
+});
+
+// A snapshot's score is already WPA (rolling score / sessions played)
+describe("WPA from daily snapshots", () => {
+  const snapshot = (
+    snapshotDate: string,
+    score: number,
+    sessionsPlayed: number,
+  ): SelectHistDailyPlayerStats => {
+    const [year, month, day] = snapshotDate.split("-").map(Number);
+    return {
+      id: 1,
+      createdAt: null,
+      profileId: 1,
+      groupId: "g1",
+      sessionsPlayed,
+      score,
+      winRate: 0,
+      snapshotDate,
+      year,
+      month,
+      day,
+    };
+  };
+
+  it("plots each month's last snapshot score as is", () => {
+    const stats = [
+      snapshot("2026-01-10", 0.9, 5),
+      snapshot("2026-01-31", 0.6, 10),
+      snapshot("2026-02-28", 0.5, 20),
+    ];
+
+    expect(calculateWpaSparkline(stats, 1, "g1")).toEqual([0.6, 0.5]);
+  });
+
+  it("shows no change when WPA is steady", () => {
+    const rolling: SelectRollingPlayerStats = {
+      id: 1,
+      profileId: 1,
+      groupId: "g1",
+      sessionsPlayed: 20,
+      rollingScore: 12,
+      sessionsWon: 0,
+      unratedSessionsPlayed: 0,
+      unratedSessionsWon: 0,
+      latestSession: "2026-01-31",
+    };
+
+    const { current, delta } = calculateWpaDelta(
+      [snapshot("2026-01-31", 0.6, 20)],
+      [rolling],
+      1,
+      "g1",
+    );
+
+    expect(current).toBeCloseTo(0.6);
+    expect(delta).toBeCloseTo(0);
   });
 });

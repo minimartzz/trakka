@@ -778,25 +778,18 @@ export function calculateWpaSparkline(
   );
 
   // Take the last entry per month (highest day wins)
-  const monthMap: Record<
-    string,
-    { score: number; sessionsPlayed: number; day: number }
-  > = {};
+  const monthMap: Record<string, { score: number; day: number }> = {};
   playerStats.forEach((s) => {
     const key = `${s.year}-${String(s.month).padStart(2, "0")}`;
     if (!monthMap[key] || s.day > monthMap[key].day) {
-      monthMap[key] = {
-        score: s.score,
-        sessionsPlayed: s.sessionsPlayed,
-        day: s.day,
-      };
+      monthMap[key] = { score: s.score, day: s.day };
     }
   });
 
   return Object.entries(monthMap)
     .sort(([a], [b]) => a.localeCompare(b))
     .slice(-8)
-    .map(([, d]) => (d.sessionsPlayed > 0 ? d.score / d.sessionsPlayed : 0));
+    .map(([, d]) => d.score); // Already divided by sessions played
 }
 
 // 30-day win rate delta: (last 30d rate) - (previous 30d rate)
@@ -865,10 +858,8 @@ export function calculateWpaDelta(
     )
     .sort((a, b) => b.snapshotDate.localeCompare(a.snapshotDate))[0];
 
-  const prev =
-    prevStat && prevStat.sessionsPlayed > 0
-      ? prevStat.score / prevStat.sessionsPlayed
-      : null;
+  // Snapshot scores are already divided by sessions played
+  const prev = prevStat ? prevStat.score : null;
 
   return { current, delta: prev !== null ? current - prev : null };
 }
