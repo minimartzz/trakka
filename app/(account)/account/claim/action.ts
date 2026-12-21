@@ -4,6 +4,7 @@ import { compGameLogTable } from "@/db/schema/compGameLog";
 import { gameTable } from "@/db/schema/game";
 import { groupTable } from "@/db/schema/group";
 import { histDailyPlayerStatsTable } from "@/db/schema/histDailyPlayerStats";
+import { histMonthlyPlayerStatsTable } from "@/db/schema/histMonthlyPlayerStats";
 import { notificationsTable } from "@/db/schema/notifications";
 import { profileTable } from "@/db/schema/profile";
 import { profileGroupTable } from "@/db/schema/profileGroup";
@@ -343,28 +344,33 @@ export async function respondToClaim(
           eloAffected.push(await replayGameElo(tx, gameId, firstPlayed!));
         }
 
-        // 2. hist_daily_player_stats (histDaily + histMonthly Drizzle consts
-        // both map to this one physical table - repoint once). For (profile,
-        // group) collisions keep the claimer's own snapshot and drop the
-        // anon's; repoint the rest.
-        await tx
-          .delete(histDailyPlayerStatsTable)
-          .where(
-            and(
-              eq(histDailyPlayerStatsTable.profileId, anon.id),
-              inArray(
-                histDailyPlayerStatsTable.groupId,
-                tx
-                  .select({ groupId: histDailyPlayerStatsTable.groupId })
-                  .from(histDailyPlayerStatsTable)
-                  .where(eq(histDailyPlayerStatsTable.profileId, claimerId)),
+        // 2. hist_daily_player_stats and hist_monthly_player_stats. For (profile,
+        // group) collisions keep the claimer's own snapshots and drop the
+        // anon's; repoint the rest. Rows left behind would be deleted with the
+        // anon profile (ON DELETE CASCADE).
+        for (const table of [
+          histDailyPlayerStatsTable,
+          histMonthlyPlayerStatsTable,
+        ]) {
+          await tx
+            .delete(table)
+            .where(
+              and(
+                eq(table.profileId, anon.id),
+                inArray(
+                  table.groupId,
+                  tx
+                    .select({ groupId: table.groupId })
+                    .from(table)
+                    .where(eq(table.profileId, claimerId)),
+                ),
               ),
-            ),
-          );
-        await tx
-          .update(histDailyPlayerStatsTable)
-          .set({ profileId: claimerId })
-          .where(eq(histDailyPlayerStatsTable.profileId, anon.id));
+            );
+          await tx
+            .update(table)
+            .set({ profileId: claimerId })
+            .where(eq(table.profileId, anon.id));
+        }
 
         // 3. rolling_player_stats (unique on (profile, group)). Merge into the
         // claimer's row per group if one exists, else repoint.
