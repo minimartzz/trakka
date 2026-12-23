@@ -1,10 +1,8 @@
 "use server";
 import { notificationsTable } from "@/db/schema/notifications";
-import { profileTable } from "@/db/schema/profile";
-import { profileGroupTable } from "@/db/schema/profileGroup";
+import { requireTribeSuperAdmin } from "@/utils/auth";
 import { db } from "@/utils/db";
 import { createClient } from "@/utils/supabase/server";
-import { and, eq } from "drizzle-orm";
 
 export async function updateTribeRequests(
   groupId: string,
@@ -14,39 +12,13 @@ export async function updateTribeRequests(
   status: string,
 ) {
   try {
+    await requireTribeSuperAdmin(groupId);
+  } catch {
+    return { success: false, message: "Unauthorized" };
+  }
+
+  try {
     const supabase = await createClient();
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
-      return { success: false, message: "Unauthorized" };
-    }
-
-    const [callerProfile] = await db
-      .select({ id: profileTable.id })
-      .from(profileTable)
-      .where(eq(profileTable.uuid, user.id));
-
-    if (!callerProfile) {
-      return { success: false, message: "Unauthorized" };
-    }
-
-    const [membership] = await db
-      .select({ roleId: profileGroupTable.roleId })
-      .from(profileGroupTable)
-      .where(
-        and(
-          eq(profileGroupTable.groupId, groupId),
-          eq(profileGroupTable.profileId, callerProfile.id),
-          eq(profileGroupTable.roleId, 1), // SuperAdmin
-        ),
-      );
-
-    if (!membership) {
-      return { success: false, message: "Unauthorized" };
-    }
-
     const { data: claimed, error: rpcError } = await supabase.rpc(
       "approve_join_request",
       {
