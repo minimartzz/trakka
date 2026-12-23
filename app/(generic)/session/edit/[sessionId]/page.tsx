@@ -22,7 +22,7 @@ import {
   getScore,
 } from "@/utils/sessionLog";
 import { linksFromPositions } from "@/utils/tieLinks";
-import { checkUserRole, fetchSessionForEdit, updateSession } from "./action";
+import { fetchSessionForEdit, updateSession } from "./action";
 import { upsertExpansionDetails } from "@/app/(generic)/session/create/action";
 import posthog from "posthog-js";
 
@@ -50,21 +50,13 @@ const EditSessionPage = () => {
       const result = await fetchSessionForEdit(sessionId);
 
       if (!result.success || !result.data) {
-        toast.error("Session not found.");
+        toast.error(result.message ?? "Session not found.");
         router.push("/recent-games");
         return;
       }
 
       const rows = result.data;
       const firstRow = rows[0];
-
-      // Check if user has permission to edit
-      const hasPermission = await checkUserRole(user.id, firstRow.groupId);
-      if (!hasPermission) {
-        toast.error("You do not have permission to edit this session.");
-        router.push("/recent-games");
-        return;
-      }
 
       // Store old rows for rolling stats reversal
       setOldRows(
@@ -166,7 +158,7 @@ const EditSessionPage = () => {
     };
 
     loadSession();
-  }, [user, sessionId]);
+  }, [sessionId]);
 
   if (loading) {
     return (

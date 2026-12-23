@@ -129,7 +129,16 @@ export async function fetchSessionForEdit(sessionId: string) {
       );
 
     if (rows.length === 0) {
-      return { success: false, message: "Session not found" };
+      return { success: false, message: "Session not found." };
+    }
+
+    try {
+      await requireTribeAdmin(rows[0].groupId);
+    } catch {
+      return {
+        success: false,
+        message: "You do not have permission to edit this session.",
+      };
     }
 
     // Expansion details
@@ -152,32 +161,7 @@ export async function fetchSessionForEdit(sessionId: string) {
     return { success: true, data: rows, expansions };
   } catch (error) {
     console.error("Failed to fetch session for edit:", error);
-    return { success: false, message: "Failed to fetch session" };
-  }
-}
-
-// Check if user has Admin or SuperAdmin role in a tribe
-export async function checkUserRole(
-  profileId: number,
-  groupId: string,
-): Promise<boolean> {
-  try {
-    const result = await db
-      .select({ roleId: profileGroupTable.roleId })
-      .from(profileGroupTable)
-      .where(
-        and(
-          eq(profileGroupTable.profileId, profileId),
-          eq(profileGroupTable.groupId, groupId),
-        ),
-      );
-
-    if (result.length === 0) return false;
-    // Role 1 = SuperAdmin, Role 2 = Admin
-    return result[0].roleId === 1 || result[0].roleId === 2;
-  } catch (error) {
-    console.error("Failed to check user role:", error);
-    return false;
+    return { success: false, message: "Failed to fetch session." };
   }
 }
 
