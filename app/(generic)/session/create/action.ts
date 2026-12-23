@@ -13,7 +13,7 @@ import { notificationsTable } from "@/db/schema/notifications";
 import { profileTable } from "@/db/schema/profile";
 import { profileGroupTable } from "@/db/schema/profileGroup";
 import { db } from "@/utils/db";
-import { requireTribeMembership } from "@/utils/auth";
+import { requireTribeAdmin } from "@/utils/auth";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import {
@@ -137,6 +137,15 @@ export async function getRecentUsedTribes(profileId: number) {
       })
       .from(latestPerTribe)
       .innerJoin(groupTable, eq(latestPerTribe.groupId, groupTable.id))
+      // Leaves out tribes where they can no longer record sessions
+      .innerJoin(
+        profileGroupTable,
+        and(
+          eq(profileGroupTable.groupId, latestPerTribe.groupId),
+          eq(profileGroupTable.profileId, profileId),
+          inArray(profileGroupTable.roleId, [1, 2]),
+        ),
+      )
       .orderBy(desc(latestPerTribe.latestAt))
       .limit(3);
 
@@ -187,13 +196,13 @@ export async function submitNewSession(submitted: SessionLogInput[]) {
   }
 
   // All rows in a single session belong to the same tribe.
-  // Caller must be a member of that tribe to write to it.
+  // Only that tribe's Admins and SuperAdmins can record sessions.
   const affectedGroupIds = Array.from(
     new Set(payload.map((log) => log.groupId)),
   );
   try {
     for (const groupId of affectedGroupIds) {
-      await requireTribeMembership(groupId);
+      await requireTribeAdmin(groupId);
     }
   } catch {
     return { success: false };
