@@ -2,6 +2,23 @@
 
 All notable changes to Trakka are recorded in this changelog
 
+## [0.9.1] Security Update - 2026-12-24
+
+### Fix
+
+- Wrong table referenced in monthly historical game stats
+- Claiming an anonymous user now assigns your monthly historical stats instead of deleting it
+- Double division on WPA fixed
+- Only SuperAdmins can accept users into tribes now
+- Hardened security for profile, groups and notifications
+- Only SuperAdmins of tribes can change the profile picture. Individual users can only change their own profile picture
+- Security fix: Users could previously add themselves as SuperAdmins to existing tribes
+- Security fix: Reduced database privileges for a lot of users
+- Only Admins and SuperAdmins can create sessions for their tribes now
+- Editing a session previously only checked that a user was a SuperAdmin not the fact that they were a SuperAdmin of the tribe
+- Submitting a new session now ensures that a unique session ID is used
+- Prevent loading sessions data during an edit prior to permissions check
+
 ## [0.9.0] Public Tribe Pages - 2026-12-06
 
 ### Added
