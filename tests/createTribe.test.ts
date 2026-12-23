@@ -30,6 +30,7 @@ describe("createTribe", () => {
   let saved: { tribe?: object; members?: object[] };
 
   beforeEach(() => {
+    vi.clearAllMocks();
     saved = {};
     getCallerProfileRow.mockResolvedValue({ id: CALLER });
     insert.mockImplementation((table: unknown) => ({
