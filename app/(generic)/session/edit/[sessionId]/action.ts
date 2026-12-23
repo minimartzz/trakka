@@ -129,7 +129,16 @@ export async function fetchSessionForEdit(sessionId: string) {
       );
 
     if (rows.length === 0) {
-      return { success: false, message: "Session not found" };
+      return { success: false, message: "Session not found." };
+    }
+
+    try {
+      await requireTribeAdmin(rows[0].groupId);
+    } catch {
+      return {
+        success: false,
+        message: "You do not have permission to edit this session.",
+      };
     }
 
     // Expansion details
@@ -152,32 +161,7 @@ export async function fetchSessionForEdit(sessionId: string) {
     return { success: true, data: rows, expansions };
   } catch (error) {
     console.error("Failed to fetch session for edit:", error);
-    return { success: false, message: "Failed to fetch session" };
-  }
-}
-
-// Check if user has Admin or SuperAdmin role in a tribe
-export async function checkUserRole(
-  profileId: number,
-  groupId: string,
-): Promise<boolean> {
-  try {
-    const result = await db
-      .select({ roleId: profileGroupTable.roleId })
-      .from(profileGroupTable)
-      .where(
-        and(
-          eq(profileGroupTable.profileId, profileId),
-          eq(profileGroupTable.groupId, groupId),
-        ),
-      );
-
-    if (result.length === 0) return false;
-    // Role 1 = SuperAdmin, Role 2 = Admin
-    return result[0].roleId === 1 || result[0].roleId === 2;
-  } catch (error) {
-    console.error("Failed to check user role:", error);
-    return false;
+    return { success: false, message: "Failed to fetch session." };
   }
 }
 
@@ -199,12 +183,16 @@ export async function updateSession(
     return { success: false };
   }
 
-  // Editing a session is restricted to admins of the tribes involved.
-  // Use a Set in case the edit moves the session between groups.
-  const affectedGroupIds = Array.from(
-    new Set(newPayload.map((log) => log.groupId)),
-  );
+  // Editing a session is restricted to admins of the tribes involved: the one
+  // it belongs to now, and the one it's saved to if the edit moves it.
+  const affectedGroupIds = new Set(newPayload.map((log) => log.groupId));
   try {
+    const storedGroups = await db
+      .select({ groupId: compGameLogTable.groupId })
+      .from(compGameLogTable)
+      .where(eq(compGameLogTable.sessionId, sessionId));
+    storedGroups.forEach((row) => affectedGroupIds.add(row.groupId));
+
     for (const groupId of affectedGroupIds) {
       await requireTribeAdmin(groupId);
     }
@@ -280,6 +268,7 @@ export async function updateSession(
       await tx.insert(compGameLogTable).values(
         newPayload.map((log) => ({
           ...log,
+          sessionId, // The one checked above, whatever the row says
           createdAt: stored?.createdAt ?? log.createdAt,
         })),
       );

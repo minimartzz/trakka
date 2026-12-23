@@ -329,20 +329,16 @@ const NewGroup: React.FC<NewGroupProps> = ({ user, className, label }) => {
       return fail();
     }
 
-    const today = format(new Date(), "yyyy-MM-dd");
     const tribePayload = {
       id: groupId,
       image: groupPictureUrl ?? GENERIC_GROUP_URL,
       name: groupName,
       description: description,
-      dateCreated: today,
-      lastUpdated: today,
-      createdBy: user.id,
+      dateCreated: format(new Date(), "yyyy-MM-dd"),
     };
 
     const playersPayload = players.map((player) => ({
       profileId: player.profileId,
-      groupId: groupId,
       roleId: player.role,
     }));
 

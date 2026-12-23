@@ -1,5 +1,4 @@
 import { fetchSessions } from "@/app/(account)/recent-games/data";
-import { getDailyPlayerStats } from "@/app/(account)/tribe/[id]/action";
 import TimeFilteredPerformance from "@/components/dashboard/TimeFilteredPerformance";
 import { SessionDataInterface } from "@/lib/interfaces";
 import fetchUser from "@/utils/fetchServerUser";
@@ -33,9 +32,8 @@ const DashboardContent = async () => {
     redirect("/login");
   }
 
-  const [sessionData, dailyStats, gameMeta, gameElos] = await Promise.all([
+  const [sessionData, gameMeta, gameElos] = await Promise.all([
     fetchSessionsByProfile(user.id),
-    getDailyPlayerStats({ profileId: user.id }),
     fetchGameMeta(user.id),
     fetchGameElos(user.id),
   ]);
@@ -58,7 +56,6 @@ const DashboardContent = async () => {
       }}
       recentActivity={processedSessions}
       sessions={sessionData}
-      dailyStats={dailyStats}
       gameMeta={gameMeta}
     />
   );

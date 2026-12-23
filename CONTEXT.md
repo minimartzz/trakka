@@ -57,3 +57,33 @@ In a competitive session with 2+ players, every player in position 1. Several wi
 **Session Result**:
 A player's result for a session: **Win** when in position 1 (they are a Winner), **Loss** otherwise. Being Tied is separate and never changes it, so a player tied for 1st both won and tied. Every result, filter and count uses this, and every Tie filter or count uses Tied at any position.
 _Avoid_: outcome (on its own)
+
+### Tribes
+
+**Tribe Role**:
+A member's permission level within one Tribe: SuperAdmin, Admin or Member. A player holds a separate Tribe Role in each Tribe they belong to.
+_Avoid_: permission, rank
+
+**SuperAdmin**:
+A Tribe member with full control of that Tribe: its settings, members, claim codes and every member's Tribe Role. A Tribe can have several SuperAdmins, and only a SuperAdmin can change a Tribe Role. It never grants anything outside its own Tribe.
+_Avoid_: owner, global admin
+
+**Admin**:
+A Tribe member who can record and edit the Tribe's sessions, but cannot change Tribe Roles or manage members.
+_Avoid_: moderator, editor
+
+**Member**:
+A Tribe member who plays in and views the Tribe's sessions and stats, but cannot record or edit sessions.
+_Avoid_: player (on its own), user
+
+**Anonymous Player**:
+A player recorded in a Tribe's sessions without an account. A user can later Claim them.
+_Avoid_: guest, placeholder player
+
+**Claim**:
+A user taking over one Anonymous Player's identity and session history, which also makes them a Member of that Tribe. An Anonymous Player can be Claimed only once.
+_Avoid_: merge, link account
+
+**Claim Link**:
+A single-use link, created by a SuperAdmin, that lets one user Claim one Anonymous Player.
+_Avoid_: invite, invite link (an invite joins a Tribe; it does not Claim anyone)

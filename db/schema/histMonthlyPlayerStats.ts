@@ -11,7 +11,7 @@ import {
 import { profileTable } from "./profile";
 import { groupTable } from "./group";
 
-export const histMonthlyPlayerStatsTable = pgTable("hist_daily_player_stats", {
+export const histMonthlyPlayerStatsTable = pgTable("hist_monthly_player_stats", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   createdAt: timestamp("created_at").defaultNow(),
   profileId: integer("profile_id").notNull(),

@@ -28,10 +28,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { GroupedSession, SessionDataInterface } from "@/lib/interfaces";
-import { SelectHistDailyPlayerStats } from "@/db/schema/histDailyPlayerStats";
 import type { FavouriteGame } from "@/db/schema/profile";
 import type { GameElo, GameMeta } from "@/app/(account)/dashboard/data";
-import { topGames, topOpponents } from "@/utils/dashboardProcessing";
+import { topGames, topOpponents, wpaInPeriod } from "@/utils/dashboardProcessing";
 import { positionOrdinalSuffix } from "@/utils/recordsProcessing";
 import DotsIcon from "@/components/icons/DotsIcon";
 import TimeframeFilter, { Timeframe } from "./TimeframeFilter";
@@ -62,7 +61,6 @@ interface TimeFilteredPerformanceProps {
   profile: DashboardProfile;
   recentActivity: GroupedSession[];
   sessions: SessionDataInterface[];
-  dailyStats: SelectHistDailyPlayerStats[];
   gameMeta: GameMeta;
 }
 
@@ -128,7 +126,6 @@ const TimeFilteredPerformance: React.FC<TimeFilteredPerformanceProps> = ({
   profile,
   recentActivity,
   sessions,
-  dailyStats,
   gameMeta,
 }) => {
   const [timeframe, setTimeframe] = useState<Timeframe>("1year");
@@ -274,67 +271,21 @@ const TimeFilteredPerformance: React.FC<TimeFilteredPerformanceProps> = ({
     });
   }, [filteredActivities]);
 
-  // WPA over the active window, from the daily snapshots. Each snapshot holds
-  // that day's score per tribe, so a day's WPA is the mean across tribes that
-  // recorded play; the card value is the mean over the window.
+  // WPA over the active window, compared with the preceding window
   const { wpa, wpaTrend, wpaSeries } = useMemo(() => {
-    // Collapse per-tribe rows into one value per day
-    const byDate = new Map<string, { score: number; count: number }>();
-    for (const s of dailyStats) {
-      if (s.sessionsPlayed <= 0) continue;
-      const entry = byDate.get(s.snapshotDate) ?? { score: 0, count: 0 };
-      entry.score += s.score;
-      entry.count += 1;
-      byDate.set(s.snapshotDate, entry);
-    }
-
-    const daily = [...byDate.entries()]
-      .map(([date, { score, count }]) => ({
-        time: new Date(date).getTime(),
-        wpa: score / count,
-      }))
-      .sort((a, b) => a.time - b.time);
-
-    const inWindow = activeRange
-      ? daily.filter(
-        (d) =>
-          d.time >= activeRange.from.getTime() &&
-          d.time <= activeRange.to.getTime(),
-      )
-      : daily;
-
-    const mean = (rows: { wpa: number }[]) =>
-      rows.length > 0
-        ? rows.reduce((sum, r) => sum + r.wpa, 0) / rows.length
-        : null;
-
-    const current = mean(inWindow);
-    if (current === null) {
-      return { wpa: null, wpaTrend: undefined, wpaSeries: [] };
-    }
-
-    const series = inWindow.map((d) => d.wpa);
-
-    if (!activeRange) {
-      return { wpa: current, wpaTrend: undefined, wpaSeries: series };
-    }
-
-    const spanMs = activeRange.to.getTime() - activeRange.from.getTime();
-    const previous = mean(
-      daily.filter(
-        (d) =>
-          d.time >= activeRange.from.getTime() - spanMs &&
-          d.time < activeRange.from.getTime(),
-      ),
+    const { wpa, previous, series } = wpaInPeriod(
+      userId,
+      sessions,
+      activeRange,
     );
 
-    if (previous === null) {
-      return { wpa: current, wpaTrend: undefined, wpaSeries: series };
+    if (wpa === null || previous === null) {
+      return { wpa, wpaTrend: undefined, wpaSeries: series };
     }
 
-    const delta = current - previous;
+    const delta = wpa - previous;
     return {
-      wpa: current,
+      wpa,
       wpaTrend: {
         direction:
           Math.abs(delta) < 0.005
@@ -346,7 +297,7 @@ const TimeFilteredPerformance: React.FC<TimeFilteredPerformanceProps> = ({
       },
       wpaSeries: series,
     };
-  }, [dailyStats, activeRange]);
+  }, [sessions, userId, activeRange]);
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 

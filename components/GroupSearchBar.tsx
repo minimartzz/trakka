@@ -38,6 +38,7 @@ const GroupSearchBar = ({
 }: GroupSearchBarProps) => {
   const [tribes, setTribes] = useState<Tribes[]>([]);
   const [recentTribes, setRecentTribes] = useState<RecentUsedTribes[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [selectedTribe, setSelectedTribe] = useState(initialTribeId ?? "");
   const slots = [0, 1, 2];
 
@@ -47,6 +48,7 @@ const GroupSearchBar = ({
         // Get all tribes that user is SuperAdmin or Admin of
         const tribesResponse = await getTribes(profileId);
         setTribes(tribesResponse);
+        setLoaded(true);
 
         const recentTribeResponse = await getRecentUsedTribes(profileId);
         setRecentTribes(recentTribeResponse);
@@ -91,6 +93,12 @@ const GroupSearchBar = ({
           ))}
         </SelectContent>
       </Select>
+      {loaded && tribes.length === 0 && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          No tribes to choose from. Only a tribe&apos;s Admins and SuperAdmins
+          can record sessions.
+        </p>
+      )}
 
       {/* Recent Tribes Buttons */}
       <div className="flex flex-col sm:flex-row gap-3 mt-3">
