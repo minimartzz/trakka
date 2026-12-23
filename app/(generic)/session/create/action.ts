@@ -195,6 +195,11 @@ export async function submitNewSession(submitted: SessionLogInput[]) {
     return { success: false };
   }
 
+  const { sessionId } = payload[0];
+  if (payload.some((log) => log.sessionId !== sessionId)) {
+    return { success: false };
+  }
+
   // All rows in a single session belong to the same tribe.
   // Only that tribe's Admins and SuperAdmins can record sessions.
   const affectedGroupIds = Array.from(
@@ -213,6 +218,18 @@ export async function submitNewSession(submitted: SessionLogInput[]) {
     // together, or a retried submit could strand half-created players.
     const affected = await db.transaction(async (tx) => {
       await lockGamesForElo(tx, [payload[0].gameId]);
+
+      // The id comes from the browser: without this, rows could be added to a
+      // session that's already saved, including another tribe's. Checked after
+      // the lock so that a double submit is caught too.
+      const existing = await tx
+        .select({ id: compGameLogTable.id })
+        .from(compGameLogTable)
+        .where(eq(compGameLogTable.sessionId, sessionId))
+        .limit(1);
+      if (existing.length > 0) {
+        throw new Error("Session already exists");
+      }
 
       const logs: CompGameLog[] = [];
       // Session-level, identical on every row - grab it once.

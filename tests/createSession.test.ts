@@ -13,7 +13,10 @@ const { getAuthUser, getCallerProfileRow, select, transaction } = vi.hoisted(
 vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
 vi.mock("@/utils/fetchServerUser", () => ({ getCallerProfileRow }));
 vi.mock("@/utils/supabase/server", () => ({ getAuthUser }));
-vi.mock("@/utils/eloReplay", () => ({ invalidateEloCaches: vi.fn() }));
+vi.mock("@/utils/eloReplay", () => ({
+  invalidateEloCaches: vi.fn(),
+  lockGamesForElo: vi.fn(),
+}));
 vi.mock("@/utils/db", () => ({ db: { select, transaction } }));
 
 import {
@@ -101,5 +104,27 @@ describe("submitNewSession", () => {
   it("refuses rows for a tribe the caller doesn't run", async () => {
     expect(await submitAs(ADMIN, OTHER_TRIBE)).toEqual({ success: false });
     expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses rows for more than one session", async () => {
+    await submitAs(ADMIN);
+    transaction.mockClear();
+    const rows = [row(TRIBE, 1), { ...row(TRIBE, 2), sessionId: "s2" }];
+    expect(await submitNewSession(rows)).toEqual({ success: false });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses to add rows to a session that already exists", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const insert = vi.fn();
+    const limit = async () => [{ id: 1 }];
+    transaction.mockImplementation((run) =>
+      run({
+        insert,
+        select: () => ({ from: () => ({ where: () => ({ limit }) }) }),
+      }),
+    );
+    expect(await submitAs(ADMIN)).toEqual({ success: false });
+    expect(insert).not.toHaveBeenCalled();
   });
 });

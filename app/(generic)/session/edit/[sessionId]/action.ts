@@ -199,12 +199,16 @@ export async function updateSession(
     return { success: false };
   }
 
-  // Editing a session is restricted to admins of the tribes involved.
-  // Use a Set in case the edit moves the session between groups.
-  const affectedGroupIds = Array.from(
-    new Set(newPayload.map((log) => log.groupId)),
-  );
+  // Editing a session is restricted to admins of the tribes involved: the one
+  // it belongs to now, and the one it's saved to if the edit moves it.
+  const affectedGroupIds = new Set(newPayload.map((log) => log.groupId));
   try {
+    const storedGroups = await db
+      .select({ groupId: compGameLogTable.groupId })
+      .from(compGameLogTable)
+      .where(eq(compGameLogTable.sessionId, sessionId));
+    storedGroups.forEach((row) => affectedGroupIds.add(row.groupId));
+
     for (const groupId of affectedGroupIds) {
       await requireTribeAdmin(groupId);
     }
@@ -280,6 +284,7 @@ export async function updateSession(
       await tx.insert(compGameLogTable).values(
         newPayload.map((log) => ({
           ...log,
+          sessionId, // The one checked above, whatever the row says
           createdAt: stored?.createdAt ?? log.createdAt,
         })),
       );
