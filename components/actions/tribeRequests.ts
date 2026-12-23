@@ -4,7 +4,7 @@ import { profileTable } from "@/db/schema/profile";
 import { profileGroupTable } from "@/db/schema/profileGroup";
 import { db } from "@/utils/db";
 import { createClient } from "@/utils/supabase/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 export async function updateTribeRequests(
   groupId: string,
@@ -39,7 +39,7 @@ export async function updateTribeRequests(
         and(
           eq(profileGroupTable.groupId, groupId),
           eq(profileGroupTable.profileId, callerProfile.id),
-          inArray(profileGroupTable.roleId, [1, 2]),
+          eq(profileGroupTable.roleId, 1), // SuperAdmin
         ),
       );
 
