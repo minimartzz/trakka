@@ -255,7 +255,16 @@ export async function getSessionPage(
   sessionId: string,
   viewerId: number,
 ): Promise<SessionPageResult> {
-  const rows = await querySessionRows(sessionId);
+  const rows = (await querySessionRows(sessionId)).map((row) => ({
+    ...row,
+    // Nullable in the database, though every session write sets them
+    isAnonymous: row.isAnonymous ?? false,
+    coop: row.coop ?? false,
+    position: row.position ?? 0,
+    isWinner: row.isWinner ?? false,
+    isTie: row.isTie ?? false,
+    isHighScore: row.isHighScore ?? false,
+  }));
   if (rows.length === 0) return { kind: "not-found" };
 
   // Session-level fields are identical on every row

@@ -7,6 +7,7 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.ts"],
-    exclude: ["node_modules/**", ".next/**"],
+    // tests/authz needs a running local Supabase (vitest.authz.config.ts)
+    exclude: ["node_modules/**", ".next/**", "tests/authz/**"],
   },
 });

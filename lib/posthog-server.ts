@@ -29,6 +29,9 @@ export function reportServerError(
   if (process.env.VERCEL_ENV !== "production") return;
 
   after(() =>
-    getPostHogServer().captureExceptionImmediate(error, distinctId, properties),
+    getPostHogServer().captureExceptionImmediate(error, {
+      distinctId,
+      properties,
+    }),
   );
 }
