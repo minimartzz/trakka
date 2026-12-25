@@ -12,7 +12,7 @@ Only the version running at [trakka.co](https://trakka.co) is supported.
 
 | Tool | What it does | When it runs |
 | --- | --- | --- |
-| Yarn 4 | Refuses package versions less than 3 days old, and blocks install scripts except for an allowlist | Every install |
+| Yarn 4 | Refuses package versions less than 7 days old, and blocks install scripts except for an allowlist | Every install |
 | lefthook | Runs the git hooks below | Every commit and push |
 | Betterleaks | Blocks secrets such as API keys | Before a commit, on staged changes |
 | ESLint | Blocks new lint errors | Before a commit, on staged files |

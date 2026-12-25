@@ -53,12 +53,14 @@ jobs:
           persist-credentials: false
       - name: Test the custom rule
         run: semgrep scan --test --config .semgrep/server-action-missing-auth.yaml .semgrep/server-action-missing-auth.ts
-      # Quiet, because logs are public and alerts aren't
+      # Quiet, because logs are public and alerts aren't. The excluded rule
+      # rejects $/ paths to our own actions; zizmor checks pinning instead.
       - name: Scan everything
         run: >-
           semgrep scan --quiet --sarif --output semgrep.sarif --exclude .semgrep
           --config p/nextjs --config p/react --config p/typescript
           --config p/owasp-top-ten --config .semgrep/server-action-missing-auth.yaml
+          --exclude-rule yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
       - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: semgrep.sarif
@@ -71,7 +73,8 @@ jobs:
           semgrep scan --error --exclude .semgrep \
             --baseline-commit "$(git merge-base origin/main HEAD)" \
             --config p/nextjs --config p/react --config p/typescript \
-            --config p/owasp-top-ten --config .semgrep/server-action-missing-auth.yaml
+            --config p/owasp-top-ten --config .semgrep/server-action-missing-auth.yaml \
+            --exclude-rule yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
 
   # Every known vulnerability, for the Security tab. Pull requests are gated on
   # new ones only, in pull-request.yml.
