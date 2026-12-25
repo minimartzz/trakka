@@ -68,6 +68,8 @@ export async function createRequestLoggedIn(
 }
 
 // Form action to trigger Login
+// Public: this is how an invited visitor signs in
+// nosemgrep: server-action-missing-auth
 export async function inviteLogin(formData: FormData) {
   const supabase = await createClient();
   const cookieStore = await cookies();
@@ -154,6 +156,8 @@ export async function inviteLogin(formData: FormData) {
 }
 
 // Form action to trigger Login
+// Public: this is how an invited visitor creates an account
+// nosemgrep: server-action-missing-auth
 export async function inviteSignUp(
   _prev: SignUpActionState,
   formData: FormData,

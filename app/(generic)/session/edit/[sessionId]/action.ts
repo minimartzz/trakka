@@ -17,9 +17,11 @@ import {
   lockGamesForElo,
   replayGameElo,
 } from "@/utils/eloReplay";
-import { validateAndDeriveRows } from "@/utils/sessionLog";
+import { type PositionedRow, validateAndDeriveRows } from "@/utils/sessionLog";
 
-type CompGameLog = typeof compGameLogTable.$inferInsert;
+// A session write always sets the PositionedRow columns, though some are
+// nullable in the database
+type CompGameLog = typeof compGameLogTable.$inferInsert & PositionedRow;
 
 // Fetch full session data by sessionId for editing
 export async function fetchSessionForEdit(sessionId: string) {
