@@ -35,6 +35,8 @@ function safeNextPath(next: FormDataEntryValue | null): string | null {
   return url.origin === base ? `${url.pathname}${url.search}` : null;
 }
 
+// Public: this is how a visitor signs in
+// nosemgrep: server-action-missing-auth
 export async function login(formData: FormData) {
   const supabase = await createClient();
 
@@ -71,6 +73,8 @@ export async function login(formData: FormData) {
   redirect("/dashboard");
 }
 
+// Public: this is how a visitor creates an account
+// nosemgrep: server-action-missing-auth
 export async function signup(
   _prev: SignUpActionState,
   formData: FormData,

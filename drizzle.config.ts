@@ -8,6 +8,6 @@ export default defineConfig({
   out: "./db/migrations",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    url: process.env.DATABASE_URL!,
   },
 });

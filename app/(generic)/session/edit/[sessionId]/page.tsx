@@ -62,7 +62,7 @@ const EditSessionPage = () => {
       setOldRows(
         rows.map((r) => ({
           profileId: r.profileId!,
-          isWinner: r.isWinner,
+          isWinner: r.isWinner ?? false,
           score: r.score,
           isVp: r.isVp,
         })),
@@ -123,9 +123,9 @@ const EditSessionPage = () => {
           groupId: row.groupId,
           isAnonymous: row.isAnonymous ?? false,
           score: row.victoryPoints,
-          isWinner: row.isWinner,
+          isWinner: row.isWinner ?? false,
           teamId: row.teamId !== null ? `team-${row.teamId}` : null,
-          position: row.position,
+          position: row.position ?? 0,
         })),
       ).map(({ position: _position, ...player }) => player);
 
@@ -148,7 +148,7 @@ const EditSessionPage = () => {
         tribe,
         players,
         teamMode,
-        coop: firstRow.coop,
+        coop: firstRow.coop ?? false,
         isVp: firstRow.isVp,
         sessionDescription: firstRow.sessionDescription,
         expansions,

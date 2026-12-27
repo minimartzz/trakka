@@ -75,8 +75,8 @@ utils/                  # Common processing scripts used in the App
 ## :computer: Setup
 
 ```bash
-# 1. Install all the relevant packages
-npm install
+# 1. Install all the relevant packages (Yarn 4, through Corepack)
+corepack enable
 yarn install
 
 # 2. Run from project root

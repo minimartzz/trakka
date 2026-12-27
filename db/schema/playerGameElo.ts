@@ -1,8 +1,11 @@
+import { gameTable } from "@/db/schema/game";
 import { relations } from "drizzle-orm";
 import {
+  bigint,
+  foreignKey,
   integer,
+  numeric,
   pgTable,
-  real,
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
@@ -13,19 +16,33 @@ import { profileTable } from "./profile";
 export const playerGameEloTable = pgTable(
   "player_game_elo",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    profileId: integer("profile_id")
-      .references(() => profileTable.id)
-      .notNull(),
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedByDefaultAsIdentity(),
+    profileId: bigint("profile_id", { mode: "number" }).notNull(),
     gameId: integer("game_id").notNull(),
-    elo: real("elo").notNull(),
-    sessionsPlayed: integer("sessions_played").notNull(),
+    elo: numeric("elo", { mode: "number" }).notNull(),
+    sessionsPlayed: bigint("sessions_played", { mode: "number" }).notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex("player_game_elo_profile_game_idx").on(t.profileId, t.gameId),
+    foreignKey({
+      columns: [t.gameId],
+      foreignColumns: [gameTable.id],
+      name: "player_game_elo_game_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [t.profileId],
+      foreignColumns: [profileTable.id],
+      name: "player_game_elo_profile_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
   ],
-);
+).enableRLS();
 
 export const playerGameEloRelations = relations(
   playerGameEloTable,

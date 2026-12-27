@@ -637,7 +637,7 @@ describe("WPA from daily snapshots", () => {
     const [year, month, day] = snapshotDate.split("-").map(Number);
     return {
       id: 1,
-      createdAt: null,
+      createdAt: new Date("2026-01-01"),
       profileId: 1,
       groupId: "g1",
       sessionsPlayed,
@@ -663,6 +663,7 @@ describe("WPA from daily snapshots", () => {
   it("shows no change when WPA is steady", () => {
     const rolling: SelectRollingPlayerStats = {
       id: 1,
+      createdAt: new Date("2026-01-01"),
       profileId: 1,
       groupId: "g1",
       sessionsPlayed: 20,

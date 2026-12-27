@@ -262,6 +262,13 @@ async function queryRecentGamesPage(
   const sessions = rawRows.map(({ gameThumbnail, ...row }) => ({
     ...row,
     gameImage: gameThumbnail ?? row.gameImage,
+    // Nullable in the database, though every session write sets them
+    isAnonymous: row.isAnonymous ?? false,
+    coop: row.coop ?? false,
+    position: row.position ?? 0,
+    isWinner: row.isWinner ?? false,
+    isTie: row.isTie ?? false,
+    isHighScore: row.isHighScore ?? false,
   }));
 
   // 3. Counts + filter options come from the profile-wide summary, which is

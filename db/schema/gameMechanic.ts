@@ -3,10 +3,12 @@ import { relations } from "drizzle-orm";
 import { integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const gameMechanicTable = pgTable("game_mechanic", {
-  id: integer("id").primaryKey().notNull(),
+  id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
   mechanic: text("mechanic").notNull(),
-  createdAt: timestamp("created_at").defaultNow(),
-});
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+}).enableRLS();
 
 export const gameMechanicRelations = relations(
   gameMechanicTable,

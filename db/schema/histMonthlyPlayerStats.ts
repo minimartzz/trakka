@@ -1,7 +1,8 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
+  bigint,
   date,
-  integer,
+  foreignKey,
   pgTable,
   real,
   smallint,
@@ -11,19 +12,44 @@ import {
 import { profileTable } from "./profile";
 import { groupTable } from "./group";
 
-export const histMonthlyPlayerStatsTable = pgTable("hist_monthly_player_stats", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  createdAt: timestamp("created_at").defaultNow(),
-  profileId: integer("profile_id").notNull(),
-  groupId: uuid("group_id").notNull(),
-  sessionsPlayed: integer("sessions_played").notNull().default(1),
-  score: real("score").notNull().default(0.0),
-  winRate: real("win_rate").notNull().default(0.0),
-  snapshotDate: date("snapshot_date").notNull(),
-  year: smallint("year").notNull(),
-  month: smallint("month").notNull(),
-  day: smallint("day").notNull(),
-});
+export const histMonthlyPlayerStatsTable = pgTable(
+  "hist_monthly_player_stats",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedByDefaultAsIdentity({
+        name: "hist_daily_player_stats_duplicate_id_seq",
+      }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    profileId: bigint("profile_id", { mode: "number" }).notNull(),
+    groupId: uuid("group_id").notNull(),
+    sessionsPlayed: bigint("sessions_played", { mode: "number" }).notNull(),
+    score: real("score").notNull(),
+    winRate: real("win_rate")
+      .default(sql`'0'`)
+      .notNull(),
+    snapshotDate: date("snapshot_date").notNull(),
+    year: smallint("year").notNull(),
+    month: smallint("month").notNull(),
+    day: smallint("day").notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.groupId],
+      foreignColumns: [groupTable.id],
+      name: "hist_daily_player_stats_duplicate_group_id_fkey",
+    }).onUpdate("cascade"),
+    foreignKey({
+      columns: [t.profileId],
+      foreignColumns: [profileTable.id],
+      name: "hist_daily_player_stats_duplicate_profile_id_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+  ],
+).enableRLS();
 
 export const histMonthlyPlayerStatsTableRelations = relations(
   histMonthlyPlayerStatsTable,

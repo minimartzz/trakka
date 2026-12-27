@@ -48,3 +48,6 @@ certs
 graphify-out/
 .impeccable
 plans/
+
+# Security
+SECURITY_RUNBOOK.md

@@ -16,16 +16,15 @@ export const onRequestError: Instrumentation.onRequestError = async (
 
   // captureExceptionImmediate (not captureException) returns a promise that
   // resolves once the event is sent; the plain version can be lost on Vercel.
-  await getPostHogServer().captureExceptionImmediate(
-    err,
-    getDistinctId(request.headers.cookie),
-    {
+  await getPostHogServer().captureExceptionImmediate(err, {
+    distinctId: getDistinctId(request.headers.cookie),
+    properties: {
       path: request.path,
       method: request.method,
       routePath: context.routePath,
       routeType: context.routeType,
     },
-  );
+  });
 };
 
 // Links the server error to the same person PostHog tracks in the browser.

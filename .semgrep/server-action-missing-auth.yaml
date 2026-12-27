@@ -1,0 +1,22 @@
+rules:
+  - id: server-action-missing-auth
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      $ACTION is exported from a "use server" file, so anyone can call it over
+      HTTP, but it never checks who is calling. Call getAuthUser, requireAuth,
+      requireTribeMembership, requireTribeAdmin or requireTribeSuperAdmin. If it
+      is public on purpose, put the reason in a comment, then
+      `// nosemgrep: server-action-missing-auth` on the line above the function.
+    patterns:
+      # Only files that start with the directive
+      - pattern-regex: \A\s*["']use server["'](?s:.*)
+      # shortcut: misses `export default`, `export { x }` and wrapped functions
+      # such as cache(async ...). Add a pattern when an action first uses one.
+      - pattern-either:
+          - pattern: export async function $ACTION(...) { ... }
+          - pattern: export const $ACTION = async (...) => { ... }
+      # shortcut: matches the text of a call, so a guard named in a comment
+      # counts too. Move to an AST pattern if that ever hides a real gap.
+      - pattern-not-regex: \b(getAuthUser|requireAuth|requireTribe(Membership|Admin|SuperAdmin))\(
+      - focus-metavariable: $ACTION

@@ -1,0 +1,41 @@
+name: Pull request
+
+# Checks that compare a pull request with its base branch. Kept apart from
+# ci.yml because a push would report them as skipped, and GitHub counts a
+# skipped required check as passed.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write # comment when it fails
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          comment-summary-in-pr: on-failure
+
+  osv:
+    name: OSV-Scanner
+    permissions:
+      actions: read # required by upload-sarif in the reusable workflow
+      contents: read
+      security-events: write # upload SARIF
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      scan-args: --lockfile=./yarn.lock

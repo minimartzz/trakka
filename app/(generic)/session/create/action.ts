@@ -30,10 +30,12 @@ import {
   lockGamesForElo,
   replayGameElo,
 } from "@/utils/eloReplay";
-import { validateAndDeriveRows } from "@/utils/sessionLog";
+import { type PositionedRow, validateAndDeriveRows } from "@/utils/sessionLog";
 
 type Notification = typeof notificationsTable.$inferInsert;
-type CompGameLog = typeof compGameLogTable.$inferInsert;
+// A session write always sets the PositionedRow columns, though some are
+// nullable in the database
+type CompGameLog = typeof compGameLogTable.$inferInsert & PositionedRow;
 
 // Game log entry as submitted by the client. Anonymous players have no
 // profile yet: profileId is null and anonymousPlayer carries their name.
@@ -181,7 +183,7 @@ export async function getSelectablePlayers(tribeId: string) {
       console.error("Did not retrieve any players from profileGroup table");
     }
 
-    return result;
+    return result.map((p) => ({ ...p, isAnonymous: p.isAnonymous ?? false }));
   } catch (error) {
     console.error("Issue when trying to retrieve players:", error);
     return [];
@@ -380,7 +382,7 @@ export async function upsertGameDetails(selectedGame: BGGDetailsInterface) {
         weight: parseFloat(selectedGame.weight) || 0,
         minPlayers: parseInt(selectedGame.minPlayers) || null,
         maxPlayers: parseInt(selectedGame.maxPlayers) || null,
-        recPlayers: parseInt(selectedGame.recPlayers) || null,
+        recPlayers: (parseInt(selectedGame.recPlayers) || null)?.toString(),
         playingTime: parseInt(selectedGame.playingTime) || null,
         minPlayingTime: parseInt(selectedGame.minPlayingTime) || null,
         maxPlayingTime: parseInt(selectedGame.maxPlayingTime) || null,

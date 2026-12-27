@@ -1,0 +1,20 @@
+# Sphinx: code understanding pre-commit test is running at a global core.hooksPath
+# Prevents repo-based hooks from hijacking the global configuration
+no_auto_install: true
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: secrets
+      run: betterleaks git --pre-commit --staged --redact --no-banner
+    - name: lint
+      glob: "*.{js,mjs,ts,tsx}"
+      run: yarn eslint --no-warn-ignored --pass-on-unpruned-suppressions {staged_files}
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: typecheck
+      run: yarn tsc --noEmit
+    - name: test
+      run: yarn test

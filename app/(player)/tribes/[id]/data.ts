@@ -36,7 +36,7 @@ export type PublicTribe = NonNullable<
 export async function getTribePageMembers(
   groupId: string,
 ): Promise<TribePageMember[]> {
-  return db
+  const members = await db
     .select({
       profileId: profileTable.id,
       username: profileTable.username,
@@ -48,4 +48,5 @@ export async function getTribePageMembers(
     .from(profileGroupTable)
     .innerJoin(profileTable, eq(profileGroupTable.profileId, profileTable.id))
     .where(eq(profileGroupTable.groupId, groupId));
+  return members.map((m) => ({ ...m, isAnonymous: m.isAnonymous ?? false }));
 }

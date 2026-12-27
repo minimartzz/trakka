@@ -1,16 +1,21 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
-  AnyPgColumn,
+  bigint,
   boolean,
-  integer,
+  foreignKey,
+  index,
   jsonb,
+  pgPolicy,
   pgTable,
   smallint,
   text,
   timestamp,
+  unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import { authenticatedRole } from "drizzle-orm/supabase";
 import { profileGroupTable } from "./profileGroup";
 import { usersTable } from "@/db/schema/authUser";
 import { groupInvitesTable } from "@/db/schema/groupInvites";
@@ -42,54 +47,92 @@ export type OnboardingDraft = {
   favouriteGames?: FavouriteGame[];
 };
 
-export const profileTable = pgTable("profile", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  uuid: uuid("uuid").references((): AnyPgColumn => usersTable.id),
-  firstName: varchar("first_name").notNull(),
-  lastName: varchar("last_name").notNull(),
-  email: varchar("email").notNull(),
-  username: varchar("username").unique().notNull(),
-  description: text("description").notNull(),
-  gender: varchar("gender", { enum: ["Male", "Female", "Others"] }).notNull(),
-  image: text("image").notNull(),
-  isAnonymous: boolean("is_anonymous").notNull().default(false),
-  // Public player page (/player/[username]) visibility; owners can turn it off
-  isPublic: boolean("is_public").notNull().default(true),
-  // ==== Claim-related ====
-  claimCode: varchar("claim_code").unique(),
-  // Pending-claim lock: Set to the claiming user's profile id while a claim
-  // is awaiting tribe SuperAdmin approval. Only one user can hold the lock
-  // at a time
-  claimRequestedBy: integer("claim_requested_by").references(
-    (): AnyPgColumn => profileTable.id,
-  ),
-  claimRequestedAt: timestamp("claim_requested_at"),
-  // ==== Onboarding-related ====
-  onboardingStep: smallint("onboarding_step").notNull().default(0),
-  // Onboarding checkpoint: NULL value indicates user has not completed the onboarding
-  // process. Authenticated surface will return them back to /onboarding
-  onboardingCompletedAt: timestamp("onboarding_completed_at", {
-    withTimezone: true,
-  }),
-  onboardingDraft: jsonb("onboarding_draft")
-    .$type<OnboardingDraft>()
-    .notNull()
-    .default({}),
-  favouriteGames: jsonb("favourite_games")
-    .$type<FavouriteGame[]>()
-    .notNull()
-    .default([]),
-  // Dashboard showcase picks - one game id (or null for an empty slot) per
-  // slot position, in slot order
-  showcaseSlots: jsonb("showcase_slots")
-    .$type<(number | null)[]>()
-    .notNull()
-    .default([]),
-  connectedAccounts: jsonb("connected_accounts")
-    .$type<Record<string, string>>()
-    .notNull()
-    .default({}),
-});
+export const profileTable = pgTable(
+  "profile",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedByDefaultAsIdentity(),
+    uuid: uuid("uuid"),
+    firstName: varchar("first_name").notNull(),
+    lastName: varchar("last_name").notNull(),
+    email: text("email"),
+    username: varchar("username").notNull(),
+    description: text("description").notNull(),
+    gender: varchar("gender", { enum: ["Male", "Female", "Others"] }).notNull(),
+    image: text("image").notNull(),
+    isAnonymous: boolean("is_anonymous").default(false),
+    // Public player page (/player/[username]) visibility; owners can turn it off
+    isPublic: boolean("is_public").notNull().default(true),
+    // ==== Claim-related ====
+    claimCode: text("claim_code"),
+    // Pending-claim lock: Set to the claiming user's profile id while a claim
+    // is awaiting tribe SuperAdmin approval. Only one user can hold the lock
+    // at a time
+    claimRequestedBy: bigint("claim_requested_by", { mode: "number" }),
+    claimRequestedAt: timestamp("claim_requested_at", { withTimezone: true }),
+    // ==== Onboarding-related ====
+    onboardingStep: smallint("onboarding_step").default(sql`'0'`),
+    // Onboarding checkpoint: NULL value indicates user has not completed the onboarding
+    // process. Authenticated surface will return them back to /onboarding
+    onboardingCompletedAt: timestamp("onboarding_completed_at", {
+      withTimezone: true,
+    }),
+    onboardingDraft: jsonb("onboarding_draft")
+      .$type<OnboardingDraft>()
+      .notNull()
+      .default({}),
+    favouriteGames: jsonb("favourite_games")
+      .$type<FavouriteGame[]>()
+      .notNull()
+      .default([]),
+    // Dashboard showcase picks - one game id (or null for an empty slot) per
+    // slot position, in slot order
+    showcaseSlots: jsonb("showcase_slots")
+      .$type<(number | null)[]>()
+      .notNull()
+      .default([]),
+    connectedAccounts: jsonb("connected_accounts")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
+  },
+  (t) => [
+    index("profile_first_name_trgm").using(
+      "gin",
+      t.firstName.op("gin_trgm_ops"),
+    ),
+    index("profile_full_name_trgm").using(
+      "gin",
+      sql`((((first_name)::text || ' '::text) || (last_name)::text))`,
+    ),
+    index("profile_last_name_trgm").using("gin", t.lastName.op("gin_trgm_ops")),
+    index("profile_username_trgm").using("gin", t.username.op("gin_trgm_ops")),
+    uniqueIndex("profile_uuid_key")
+      .on(t.uuid)
+      .where(sql`(uuid IS NOT NULL)`),
+    foreignKey({
+      columns: [t.claimRequestedBy],
+      foreignColumns: [t.id],
+      name: "profile_claim_requested_by_fkey",
+    }).onUpdate("cascade"),
+    foreignKey({
+      columns: [t.uuid],
+      foreignColumns: [usersTable.id],
+      name: "profile_uuid_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    unique("profile_username_key").on(t.username),
+    unique("profile_claim_code_key").on(t.claimCode),
+    pgPolicy("Users can read their own profile", {
+      as: "permissive",
+      for: "select",
+      to: authenticatedRole,
+      using: sql`(uuid = ( SELECT auth.uid() AS uid))`,
+    }),
+  ],
+);
 
 export const profileRelations = relations(profileTable, ({ many, one }) => ({
   profileGroup: many(profileGroupTable),

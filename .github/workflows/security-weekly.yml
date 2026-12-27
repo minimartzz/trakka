@@ -1,0 +1,101 @@
+name: Weekly security scans
+
+on:
+  schedule:
+    - cron: "17 18 * * 0" # Mondays 02:17 in Singapore
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-weekly
+  cancel-in-progress: true
+
+jobs:
+  zap-full:
+    name: ZAP active scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      security-events: write # upload SARIF
+    env:
+      # ZAP can't refresh the session, so it has to outlive the scan
+      SUPABASE_AUTH_JWT_EXPIRY: 21600
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - run: bash scripts/localSupabase.sh .env.local
+      - run: bash .github/scripts/startApp.sh
+      # Excludes sign-out, which would end the session halfway through. Output
+      # is kept to failures because logs are public.
+      - name: Scan as the seeded Admin
+        env:
+          ZAP_AUTH_HEADER: Cookie
+          ZAP_AUTH_HEADER_SITE: localhost
+          ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+        run: |
+          ZAP_AUTH_HEADER_VALUE=$(yarn tsx scripts/zapSession.ts)
+          export ZAP_AUTH_HEADER_VALUE
+          # proxy.ts sends signed-in visitors from / to /dashboard. Account pages
+          # can't prove a login: they stream, so they return 200 either way.
+          landed=$(curl -s -o /dev/null -w '%{redirect_url}' -H "Cookie: $ZAP_AUTH_HEADER_VALUE" http://localhost:3000/)
+          case "$landed" in
+            */dashboard) ;;
+            *) echo "::error::The seeded Admin is not logged in"; exit 1 ;;
+          esac
+          mkdir zap && chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            -e ZAP_AUTH_HEADER -e ZAP_AUTH_HEADER_VALUE -e ZAP_AUTH_HEADER_SITE \
+            "$ZAP_IMAGE" zap-full-scan.py -t http://localhost:3000 -J zap.json \
+            -m 10 -I -s -l FAIL \
+            -z "-config globalexcludeurl.url_list.url(0).regex=.*/auth/signout.* -config globalexcludeurl.url_list.url(0).enabled=true"
+          node .github/scripts/zapToSarif.mjs zap/zap.json zap.sarif
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: zap.sarif
+          category: zap-full
+
+  nuclei-production:
+    name: Nuclei on production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      security-events: write # upload SARIF
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: projectdiscovery/nuclei-action@cc153d0541e1adf8a42bbe31c0a4fb2376147538 # v3.1.1
+        with:
+          version: v3.11.1
+          install-only: true
+          cache: false
+      # Findings about the live site go to the Security tab, not the public log
+      - name: Scan
+        run: >-
+          nuclei -u https://trakka.co -rate-limit 10 -etags intrusive,dos,fuzz
+          -sarif-export nuclei.sarif -silent >/dev/null
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: hashFiles('nuclei.sarif') != ''
+        with:
+          sarif_file: nuclei.sarif
+          category: nuclei-production
+
+  trufflehog:
+    name: TruffleHog
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          version: 3.100.1
+          extra_args: --results=verified

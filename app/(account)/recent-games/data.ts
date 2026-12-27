@@ -136,6 +136,13 @@ export async function fetchSessions(profileId: number) {
       ...row,
       gameImage: gameThumbnail ?? row.gameImage,
       gameImageFull: row.gameImage,
+      // Nullable in the database, though every session write sets them
+      isAnonymous: row.isAnonymous ?? false,
+      coop: row.coop ?? false,
+      position: row.position ?? 0,
+      isWinner: row.isWinner ?? false,
+      isTie: row.isTie ?? false,
+      isHighScore: row.isHighScore ?? false,
     }));
     const expansions = await expansionsForSessions([
       ...new Set(response.map((r) => r.sessionId)),

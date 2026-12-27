@@ -133,7 +133,7 @@ export const computePositions = <T extends RankablePlayer>(
 
 // A saved session row. Teammates share a teamId; otherwise each row is its own
 // side. isWinner is only trusted where position can't decide it (coop, solo).
-interface PositionedRow {
+export interface PositionedRow {
   position: number;
   teamId?: number | null;
   coop?: boolean;

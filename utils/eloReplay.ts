@@ -95,7 +95,14 @@ export async function replayGameElo(
       ),
     );
 
-  const result = replayElo(rows, start);
+  const result = replayElo(
+    rows.map((row) => ({
+      ...row,
+      position: row.position ?? 0,
+      coop: row.coop ?? false,
+    })),
+    start,
+  );
 
   for (let i = 0; i < result.rows.length; i += UPDATE_CHUNK_SIZE) {
     const values = sql.join(
