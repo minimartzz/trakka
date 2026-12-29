@@ -2232,21 +2232,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@posthog/core@npm:^1.73.0":
-  version: 1.73.1
-  resolution: "@posthog/core@npm:1.73.1"
-  dependencies:
-    "@posthog/types": "npm:^1.428.2"
-  checksum: 10c0/a3969dd1905abdfef33c714bc502e53fb0a227ba85a5d7a1c1f5c7154c6a028087bdfabbb025cc2be0bd2f61be5744794daef50a216367eed41135f8658899f9
-  languageName: node
-  linkType: hard
-
 "@posthog/core@npm:^1.74.0":
   version: 1.74.0
   resolution: "@posthog/core@npm:1.74.0"
   dependencies:
     "@posthog/types": "npm:^1.430.2"
   checksum: 10c0/1c6bef5b05eb585de34396fc296bd7073081362412c4f75cb20d5e42937acf3879ed2950dbfce3af9d84e601b7f776b5aa2e19634ee78bc606dcb97cefc8e736
+  languageName: node
+  linkType: hard
+
+"@posthog/core@npm:^1.74.1":
+  version: 1.74.1
+  resolution: "@posthog/core@npm:1.74.1"
+  dependencies:
+    "@posthog/types": "npm:^1.430.2"
+  checksum: 10c0/4d3312cc0faeb961c054b3b0982484c02a758e2ad4dc3d6d30530268282497383e819069b7fce7495ff0adf228692e1048667b8332415d20cc35b9cfb78ffbe1
   languageName: node
   linkType: hard
 
@@ -2306,35 +2306,30 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@posthog/nextjs-config@npm:^1.14.2":
-  version: 1.14.2
-  resolution: "@posthog/nextjs-config@npm:1.14.2"
+"@posthog/nextjs-config@npm:^2.0.1":
+  version: 2.0.1
+  resolution: "@posthog/nextjs-config@npm:2.0.1"
   dependencies:
-    "@posthog/plugin-utils": "npm:^2.2.1"
-    "@posthog/webpack-plugin": "npm:^1.10.2"
-    hog: "npm:^1.0.0"
+    "@posthog/plugin-utils": "npm:^3.0.0"
+    "@posthog/webpack-plugin": "npm:^2.0.1"
     semver: "npm:^7.8.5"
   peerDependencies:
     next: ">12.1.0"
     posthog-js: ">=1.438.5"
-  checksum: 10c0/a4ac480e52ba8102b247b2620d19dd034e85e3d5e6af262031a5a442013c32946d56f5440b3b9c5b1c499c3b163720c842e6dfe7a272b84f931503a7ba2cc5fe
+  peerDependenciesMeta:
+    posthog-js:
+      optional: true
+  checksum: 10c0/2cb47713c50f991f653c0ca921f82b7facbf4d1a379d7298ec4e760dd297eb51e027a2b934ebd708853c27236a9b1c82c3dcb422cf766816ac7132667296a4ea
   languageName: node
   linkType: hard
 
-"@posthog/plugin-utils@npm:^2.2.1":
-  version: 2.2.1
-  resolution: "@posthog/plugin-utils@npm:2.2.1"
+"@posthog/plugin-utils@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "@posthog/plugin-utils@npm:3.0.0"
   dependencies:
     cross-spawn: "npm:^7.0.6"
     hog: "npm:^1.0.0"
-  checksum: 10c0/f26b122df8bae13c9cc3e7090a36acef51437b3843d3b5d199727d4ce67feebc436a9984f9e7157bb517152e9c24fd6a81ffd31c2b30cca2526247dac07c03ba
-  languageName: node
-  linkType: hard
-
-"@posthog/types@npm:^1.428.2":
-  version: 1.428.2
-  resolution: "@posthog/types@npm:1.428.2"
-  checksum: 10c0/0566d50a9f2bfab71b4992ab25267a36eada6d18320858ab083eb57b8811798f5ab79f9c0b330c72f38e5b6e9ec4973899b155dd2a034aa776a3a11fd73a4cff
+  checksum: 10c0/367d1a1299eeb2093bff0941a61ae7fdd36176423d0b6e483479f4443573b22addd72fa594658e76912c3652147e92b02c10a7ead3ec89ab417066a314c58cd1
   languageName: node
   linkType: hard
 
@@ -2345,16 +2340,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@posthog/webpack-plugin@npm:^1.10.2":
-  version: 1.10.2
-  resolution: "@posthog/webpack-plugin@npm:1.10.2"
+"@posthog/webpack-plugin@npm:^2.0.1":
+  version: 2.0.1
+  resolution: "@posthog/webpack-plugin@npm:2.0.1"
   dependencies:
-    "@posthog/core": "npm:^1.73.0"
-    "@posthog/plugin-utils": "npm:^2.2.1"
-    hog: "npm:^1.0.0"
+    "@posthog/core": "npm:^1.74.1"
+    "@posthog/plugin-utils": "npm:^3.0.0"
   peerDependencies:
     webpack: ^5
-  checksum: 10c0/ff18829a824628959c7680f6cd9e635d01c89eea4305825d668100580ea8a0febca87c6d9f02f25fb44a2cbb5601a5e324825bbd0180777ac27aa61465253754
+  peerDependenciesMeta:
+    webpack:
+      optional: true
+  checksum: 10c0/86bde254b42b6fb20528f9702a24f63b7a9847525101b07db8b603eda8deaa86e70df249b767089ade9f5b6b545351002418a5d923ade44fc7e9177804cf123c
   languageName: node
   linkType: hard
 
@@ -5907,7 +5904,7 @@ __metadata:
     "@opentelemetry/core": "npm:^3.2.0"
     "@opentelemetry/sdk-trace-base": "npm:^2.12.2"
     "@phosphor-icons/react": "npm:^2.1.10"
-    "@posthog/nextjs-config": "npm:^1.14.2"
+    "@posthog/nextjs-config": "npm:^2.0.1"
     "@radix-ui/react-avatar": "npm:^1.3.5"
     "@radix-ui/react-checkbox": "npm:^1.4.6"
     "@radix-ui/react-collapsible": "npm:^1.2.6"
